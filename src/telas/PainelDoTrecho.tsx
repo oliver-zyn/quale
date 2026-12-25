@@ -40,6 +40,8 @@ interface Props {
   midia: Midia
   busca: Busca | null
   trecho: TrechoMarcado
+  /** A busca no vídeo ainda corre. */
+  procurando: boolean
   /** O nome que a pessoa já disse que não é. */
   recusado: string | undefined
   aoFechar: () => void
@@ -49,7 +51,7 @@ interface Props {
 
 /** A pergunta sobre o trecho marcado. Fica no lugar da lista de nomes. */
 export function PainelDoTrecho(props: Props) {
-  const { midia, busca, trecho, recusado, aoFechar, aoEscolher, aoPedir } = props
+  const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir } = props
   const [pedindo, setPedindo] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const secao = useRef<HTMLElement>(null)
@@ -111,6 +113,9 @@ export function PainelDoTrecho(props: Props) {
         />
       ) : (
         <>
+          {candidatos === 'comparando' && procurando && (
+            <p>Os parecidos aparecem quando a busca terminar.</p>
+          )}
           {candidatos === 'falhou' && <p>Não deu para comparar. Mexa nas pontas para repetir.</p>}
           {nada && <p>Ajuste as pontas para pegar só o som, ou peça para incluir.</p>}
           {lista.length > 0 && (

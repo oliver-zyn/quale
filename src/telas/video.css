@@ -118,7 +118,7 @@
   background: var(--cor-destaque);
 }
 .procurando .agulha,
-.procurando .margem {
+.presa .margem {
   cursor: default;
 }
 .trecho {

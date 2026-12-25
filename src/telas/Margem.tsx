@@ -79,6 +79,8 @@ interface Props {
   midia: Midia
   /** Durante a busca, a agulha mostra até onde ela chegou e não se mexe com o mouse. */
   andamento: number | null
+  /** Nem marcar um trecho dá. */
+  presa: boolean
   trecho: TrechoMarcado | null
   aoMover: (a: number, b: number) => void
   aoSoltar: () => void
@@ -89,18 +91,19 @@ interface Props {
  * A linha do tempo: clicar leva o vídeo, arrastar marca um trecho. No toque, arrastar rola a página,
  * e o trecho se marca pelo botão e se ajusta pelas pontas.
  */
-export function Margem({ midia, andamento, trecho, aoMover, aoSoltar, aoRecomecar }: Props) {
+export function Margem(props: Props) {
+  const { midia, andamento, presa, trecho, aoMover, aoSoltar, aoRecomecar } = props
   const ref = useRef<HTMLDivElement>(null)
   const { tocador } = midia
   const { duracao } = tocador
-  const parada = andamento != null
+  const procurando = andamento != null
   const noTempo = (y: number) => {
     const r = ref.current!.getBoundingClientRect()
     return prende((y - r.top) / r.height) * duracao
   }
 
   const aoApertar = (e: PointerEvent) => {
-    if (e.button || parada) return
+    if (e.button || presa) return
     const t0 = noTempo(e.clientY)
     if (e.pointerType === 'touch') return
     e.preventDefault()
@@ -118,7 +121,7 @@ export function Margem({ midia, andamento, trecho, aoMover, aoSoltar, aoRecomeca
         if (marcando) aoMover(t0, t1)
       },
       () => {
-        tocador.ir(Math.min(t0, marcando ? t1 : t0))
+        if (marcando || !procurando) tocador.ir(Math.min(t0, marcando ? t1 : t0))
         if (marcando) aoSoltar()
       },
     )
@@ -164,7 +167,7 @@ export function Margem({ midia, andamento, trecho, aoMover, aoSoltar, aoRecomeca
         // O toque chega aqui já sem ser rolagem; o mouse foi resolvido ao soltar.
         if ((e.target as Element).closest('[role=slider]')) return
         const { pointerType } = e.nativeEvent as globalThis.PointerEvent
-        if (pointerType === 'touch' && !parada) tocador.ir(noTempo(e.clientY))
+        if (pointerType === 'touch' && !procurando) tocador.ir(noTempo(e.clientY))
       }}
     >
       <Onda picos={midia.picos} />
@@ -172,7 +175,7 @@ export function Margem({ midia, andamento, trecho, aoMover, aoSoltar, aoRecomeca
         midia={midia}
         andamento={andamento}
         noTempo={noTempo}
-        aoMudar={(t) => !parada && tocador.ir(t)}
+        aoMudar={(t) => !procurando && tocador.ir(t)}
       />
       {pontas}
     </div>

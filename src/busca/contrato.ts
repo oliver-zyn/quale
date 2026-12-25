@@ -18,7 +18,9 @@ export interface SomDoCatalogo {
 }
 
 export interface SomAchado extends SomDoCatalogo {
-  /** Segundos desde o começo do vídeo. */
+  /** O mesmo som no mesmo lugar tem sempre o mesmo id, entre um aviso e outro. */
+  id: string
+  /** Em que segundo do vídeo o som começa, se foi usado desde o início. */
   instante: number
   certeza: 'certo' | 'talvez'
 }
@@ -28,19 +30,27 @@ export interface AoProcurar {
   sinal: AbortSignal
   /** De 0 a 1. */
   aoAndar(fracao: number): void
-  /** Chamado uma vez por som, em qualquer ordem. */
-  aoAchar(som: SomAchado): void
+  /**
+   * Todos os sons até agora, em qualquer ordem. É a lista inteira, e não só os novos: um som pode
+   * dar lugar a outro que casou melhor no mesmo instante.
+   */
+  aoAchar(sons: SomAchado[]): void
 }
 
 export const MAXIMO_DE_CANDIDATOS = 5
 
+/** A busca não pôde ser baixada. Chamar de novo tenta outra vez. */
+export class ErroAoBaixar extends Error {}
+
 /**
- * Tudo o que a tela sabe da busca. A versão de verdade roda num Web Worker: quem a implementa
- * troca estas chamadas por mensagens e não pode alterar nem transferir `audio.amostras`, que a tela
- * usa de novo a cada trecho.
+ * Tudo o que a tela sabe da busca. Ela não altera nem transfere `audio.amostras`, e reconhece um
+ * vídeo já aberto pelo mesmo objeto `audio`.
  */
 export interface Busca {
   procurar(audio: Audio, opcoes: AoProcurar): Promise<void>
-  /** Os sons mais parecidos com o trecho, do mais para o menos parecido. */
+  /**
+   * Os sons mais parecidos com o trecho, do mais para o menos parecido. Pedidos durante a busca,
+   * chegam quando ela termina.
+   */
   candidatos(audio: Audio, trecho: Trecho, sinal: AbortSignal): Promise<SomDoCatalogo[]>
 }

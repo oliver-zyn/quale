@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Busca, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
+import { ErroAoBaixar } from '../busca/contrato.ts'
 import { buscaDeExemplo } from '../exemplo/busca.ts'
 import { midiaDeExemplo } from '../exemplo/midia.ts'
 import { ROTEIRO } from '../exemplo/roteiro.ts'
@@ -10,7 +11,7 @@ import { avisar, dizer } from '../util/avisos.ts'
 import { irPara } from '../util/rota.ts'
 import { plural } from '../util/texto.ts'
 import type { SomNaTela } from './sons.ts'
-import { ajustarTrecho, doAchado, novoId, porInstante } from './sons.ts'
+import { ajustarTrecho, atualizar, novoId, porInstante } from './sons.ts'
 
 export interface TrechoMarcado extends Trecho {
   id: string
@@ -25,9 +26,14 @@ export interface VideoAberto {
   busca: Busca | null
   /** De 0 a 1 enquanto procura; null quando termina. */
   andamento: number | null
+  /** Por que a busca não chegou ao fim: não deu para baixar, ou parou no meio. */
+  falha: 'baixar' | 'parou' | null
   sons: SomNaTela[]
   trecho: TrechoMarcado | null
 }
+
+/** No exemplo, a imagem acompanha a busca: marcar um trecho no meio dela brigaria com isso. */
+export const presa = ({ midia, andamento }: VideoAberto) => andamento != null && !!midia.acompanhar
 
 export interface Recusa {
   arquivo: string
@@ -65,6 +71,35 @@ export function useSessao(buscaDosVideos: Busca | null) {
     agora.current?.midia.tocador.pausar()
   }, [trocar])
 
+  const procurar = useCallback(async () => {
+    const { midia, busca } = agora.current!
+    const { signal: sinal } = controle.current!
+    if (!busca) return
+    let falha: VideoAberto['falha'] = null
+    try {
+      await busca.procurar(midia.audio, {
+        sinal,
+        aoAndar(andamento) {
+          if (sinal.aborted) return
+          midia.acompanhar?.(andamento * midia.tocador.duracao)
+          mudar(() => ({ andamento }))
+        },
+        aoAchar(achados) {
+          if (!sinal.aborted) mudar(({ sons }) => ({ sons: atualizar(sons, achados) }))
+        },
+      })
+    } catch (e) {
+      falha = e instanceof ErroAoBaixar ? 'baixar' : 'parou'
+    }
+    if (sinal.aborted) return
+    if (midia.acompanhar) midia.tocador.ir(0)
+    mudar(() => ({ andamento: null, falha }))
+    const n = agora.current?.sons.length ?? 0
+    if (falha && n) avisar('A busca parou antes do fim. Abra o vídeo de novo para repetir')
+    else if (falha) dizer('A busca não terminou')
+    else dizer(`Busca terminada: ${n ? plural(n, 'som', 'sons') : 'nenhum som achado'}`)
+  }, [mudar])
+
   const abrir = useCallback(
     async (
       arquivo: string,
@@ -89,36 +124,19 @@ export function useSessao(buscaDosVideos: Busca | null) {
       }
       if (sinal.aborted) return midia.fechar()
       if (agora.current?.midia.tocador.mudo) midia.tocador.porMudo(true)
-      trocar({ midia, busca, andamento: busca ? 0 : null, sons: [], trecho: null })
+      const andamento = busca ? 0 : null
+      trocar({ midia, busca, andamento, falha: null, sons: [], trecho: null })
       setAbrindo(null)
-      if (!busca) return
-
-      const { duracao } = midia.tocador
-      try {
-        await busca.procurar(midia.audio, {
-          sinal,
-          aoAndar(andamento) {
-            if (sinal.aborted) return
-            midia.acompanhar?.(andamento * duracao)
-            mudar(() => ({ andamento }))
-          },
-          aoAchar(achado) {
-            const som = doAchado(achado)
-            if (som && !sinal.aborted) mudar(({ sons }) => ({ sons: porInstante([...sons, som]) }))
-          },
-        })
-      } catch {
-        if (sinal.aborted) return
-        avisar('A busca parou antes do fim. Abra o vídeo de novo para repetir')
-      }
-      if (sinal.aborted) return
-      midia.tocador.ir(0)
-      mudar(() => ({ andamento: null }))
-      const n = agora.current?.sons.length ?? 0
-      dizer(`Busca terminada: ${n ? plural(n, 'som', 'sons') : 'nenhum som achado'}`)
+      await procurar()
     },
-    [interromper, mudar, trocar],
+    [interromper, procurar, trocar],
   )
+  const tentarDeNovo = useCallback(() => {
+    if (!agora.current?.falha) return
+    controle.current = new AbortController()
+    mudar(() => ({ andamento: 0, falha: null }))
+    void procurar()
+  }, [mudar, procurar])
 
   const abrirArquivo = useCallback(
     (arquivo: File) => abrir(arquivo.name, (sinal) => abrirVideo(arquivo, sinal), buscaDosVideos),
@@ -159,7 +177,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
   )
   const marcarAqui = useCallback(() => {
     const v = agora.current
-    if (!v || v.andamento != null) return
+    if (!v || presa(v)) return
     const t = v.midia.tocador.tempo
     marcar(t - 0.2, t + 0.8)
   }, [marcar])
@@ -178,7 +196,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
       const base = v.sons.find((s) => s.id === de)
       const onde = { id: base?.id ?? novoId(), instante: base?.instante ?? ini }
       const som: SomNaTela = escolhido
-        ? { ...onde, estado: 'certo', nome: escolhido.nome, pagina: escolhido.pagina }
+        ? { ...onde, estado: 'certo', nome: escolhido.nome, pagina: escolhido.pagina, decidido: true }
         : { ...onde, estado: 'semnome', trecho: { ini, fim } }
       v.midia.tocador.pausar()
       v.midia.tocador.ir(som.instante)
@@ -193,7 +211,9 @@ export function useSessao(buscaDosVideos: Busca | null) {
     (som: SomNaTela) => {
       if (som.estado !== 'talvez') return
       mudar(({ sons }) => ({
-        sons: sons.map((s) => (s.id === som.id ? { ...som, estado: 'certo' } : s)),
+        sons: sons.map((s) =>
+          s.id === som.id ? { ...som, estado: 'certo', decidido: true } : s,
+        ),
       }))
       dizer(`Confirmado: ${som.nome}`)
     },
@@ -228,6 +248,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
     abrirArquivo,
     abrirExemplo,
     cancelar,
+    tentarDeNovo,
     esquecerRecusa: useCallback(() => setRecusa(null), []),
     moverTrecho,
     soltarTrecho,
