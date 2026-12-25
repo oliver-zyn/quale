@@ -28,6 +28,8 @@ export interface TrechoMarcado extends Trecho {
   solto: Trecho | null
   /** A parte do vídeo que a onda mostra. Muda ao soltar, nunca debaixo do dedo. */
   janela?: Trecho
+  /** A pessoa está arrastando outro trecho por cima deste, que fica na tela até ela soltar. */
+  refazendo?: true
   /** O som que ela disse que não era aquele. */
   de?: string
 }
@@ -223,16 +225,16 @@ export function useSessao(buscaDosVideos: Busca | null) {
         if (!t) return {}
         const solto = { ini: t.ini, fim: t.fim }
         const janela = janelaDoTrecho(solto, midia.tocador.duracao, t.janela)
+        // Outro trecho começa do zero: não é mais a troca de um som da lista.
+        if (t.refazendo) return { trecho: { id: novoId(), ...solto, solto, janela } }
         return { trecho: { ...t, solto, janela } }
       }),
     [mudar],
   )
-  /** A pessoa começou a arrastar outro trecho na onda, que não muda de tamanho debaixo do mouse. */
+  /** A pessoa começou a arrastar outro trecho na onda, que não muda de lugar debaixo do mouse. */
   const recomecarTrecho = useCallback(() => {
     agora.current?.midia.tocador.pausar()
-    mudar(({ trecho: t }) => ({
-      trecho: t && { id: novoId(), ini: t.ini, fim: t.fim, solto: null, janela: t.janela },
-    }))
+    mudar(({ trecho }) => ({ trecho: trecho && { ...trecho, refazendo: true } }))
   }, [mudar])
   const marcar = useCallback(
     (ini: number, fim: number, de?: string) => {
