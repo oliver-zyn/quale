@@ -5,6 +5,7 @@ import type { Achado } from '../../../src/busca/busca.ts'
 import {
   BuscaNoVideo,
   distintos,
+  duracaoConhecida,
   maisParecidos,
   naTela,
   nomearBipes,
@@ -336,6 +337,7 @@ describe('achados', () => {
     pagina: 'https://a.b/',
     quadro,
     comeco: segundos(quadro),
+    dura: 1,
     nota,
     acordo: 1,
     ...resto,
@@ -383,6 +385,7 @@ describe('achados', () => {
       nome: 'a',
       pagina: 'https://a.b/',
       instante: 2,
+      dura: 1,
       certeza: 'certo',
     })
     expect(naTela(achado('a', 1, P.notaTalvez + 0.1)).certeza).toBe('talvez')
@@ -397,6 +400,15 @@ describe('catálogo', () => {
     ).arrayBuffer()
     expect(await lerCatalogo(aberto)).toEqual(catalogo)
     await expect(lerCatalogo(aberto.slice(0, -1))).rejects.toThrow('incompleto')
+  })
+
+  test('diz quanto se sabe que cada som dura, sem passar da duração dele', () => {
+    const reais = [1.51, 3, 0.4, 0.8]
+    for (const [i, som] of catalogo.sons.entries()) {
+      const dura = segundos(duracaoConhecida(som))
+      expect(dura, som.nome).toBeLessThan(reais[i]! + 0.05)
+      expect(dura, som.nome).toBeGreaterThan(reais[i]! * 0.6)
+    }
   })
 
   test('o do site tem nome, página que a lista aceita e nenhum som repetido', async () => {

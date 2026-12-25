@@ -59,6 +59,7 @@ describe('a página', { timeout: 20_000 }, () => {
     pagina: `https://a.b/${nome}`,
     quadro: Math.round((segundos * 22_050) / 256),
     comeco: segundos,
+    dura: 1,
     nota,
     acordo: 1,
   })

@@ -1,6 +1,6 @@
 import type { Bipe } from './bipe.ts'
 import type { Casador } from './casador.ts'
-import type { Catalogo, Impressao } from './catalogo.ts'
+import type { Catalogo, Impressao, Molde } from './catalogo.ts'
 import type { SomAchado, SomDoCatalogo, Trecho } from './contrato.ts'
 import { MAXIMO_DE_CANDIDATOS, MESMO_COMECO } from './contrato.ts'
 import { type Costumes, notasDoTrecho, notasDoVideo, acordoEm } from './nota.ts'
@@ -12,6 +12,8 @@ export interface Achado extends SomDoCatalogo {
   quadro: number
   /** Segundos. */
   comeco: number
+  /** Segundos. */
+  dura: number
   /** Quanto o som se destaca do acaso neste vídeo. */
   nota: number
   /** Quanto do som concorda com o vídeo ali, de 0 a 1. */
@@ -56,11 +58,18 @@ export function distintos(achados: Achado[]): Achado[] {
   return r
 }
 
-export const naTela = ({ id, nome, pagina, comeco, nota, acordo }: Achado): SomAchado => ({
+const ultimoQuadro = ({ quadro }: Molde) => quadro.reduce((a, b) => Math.max(a, b), 0)
+
+/** Do começo do som até o último ponto que o catálogo tem dele, em quadros. */
+export const duracaoConhecida = ({ a, b, distancia, inicio }: Impressao) =>
+  inicio + 1 + Math.max(ultimoQuadro(a), distancia + ultimoQuadro(b))
+
+export const naTela = ({ id, nome, pagina, comeco, dura, nota, acordo }: Achado): SomAchado => ({
   id,
   nome,
   pagina,
   instante: comeco,
+  dura,
   certeza: nota > P.notaCerteza && acordo > P.acordoCerteza ? 'certo' : 'talvez',
 })
 
@@ -74,6 +83,7 @@ export function nomearBipes(bipes: Bipe[], { sons, bipe }: Catalogo): Achado[] {
     pagina,
     quadro: de,
     comeco: segundos(de),
+    dura: segundos(ate - de),
     fim: segundos(ate),
     nota: Infinity,
     acordo: 1,
@@ -156,7 +166,8 @@ export class BuscaNoVideo {
     const { nome, pagina, inicio } = som
     const comeco = Math.max(0, segundos(quadro - inicio))
     const acordo = acordoEm(this.#casador, som, quadro)
-    return { id: `${indice}-${quadro}`, nome, pagina, quadro, comeco, nota, acordo }
+    const dura = segundos(duracaoConhecida(som))
+    return { id: `${indice}-${quadro}`, nome, pagina, quadro, comeco, dura, nota, acordo }
   }
 }
 
