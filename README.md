@@ -35,4 +35,4 @@ npm run test:tela  # testes no Chrome escondido (rode o build antes)
 - Vídeos de até 500 MB e 10 minutos, em MP4, MOV ou WebM.
 - O site pronto traz uma política de segurança que proíbe qualquer pedido para fora. Ela fica em `vite.config.ts`.
 
-A letra é a Zilla Slab, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0.
+A letra é a Zilla Slab, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. O site pronto leva essas licenças em `licencas.txt`.

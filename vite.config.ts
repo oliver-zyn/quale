@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
@@ -36,8 +37,31 @@ const politica: Plugin = {
   ],
 }
 
+// O que vai no site pronto e pede que a licença o acompanhe.
+const LICENCAS = [
+  ['Zilla Slab', 'https://github.com/mozilla/zilla-slab', 'src/fontes/OFL.txt'],
+  ['Mediabunny', 'https://github.com/Vanilagy/mediabunny', 'node_modules/mediabunny/LICENSE'],
+  ['React', 'https://github.com/facebook/react', 'node_modules/react/LICENSE'],
+] as const
+
+const licencas: Plugin = {
+  name: 'licencas',
+  apply: 'build',
+  generateBundle() {
+    const partes = LICENCAS.map(
+      ([nome, codigo, licenca]) =>
+        `${nome}\nCódigo-fonte: ${codigo}\n\n${readFileSync(licenca, 'utf8').trim()}\n`,
+    )
+    this.emitFile({
+      type: 'asset',
+      fileName: 'licencas.txt',
+      source: partes.join(`\n${'='.repeat(72)}\n\n`),
+    })
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), nomeDoSite, politica],
+  plugins: [react(), nomeDoSite, politica, licencas],
   build: {
     // Fonte embutida viraria data:, que a política recusa.
     assetsInlineLimit: 0,
