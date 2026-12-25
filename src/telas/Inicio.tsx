@@ -1,5 +1,6 @@
 import './inicio.css'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { FRASE_SEM_BUSCA } from '../busca/ligada.ts'
 import { ACEITOS, LIMITE_MB, LIMITE_MINUTOS, type MotivoDaRecusa } from '../midia/video.ts'
 import { Botao } from '../pecas/Botoes.tsx'
 import { meioDaBarra, Onda, passoDaOnda } from '../pecas/Onda.tsx'
@@ -49,12 +50,14 @@ const ondaMuda = (n: number) => new Float32Array(n)
 
 interface Props {
   recusa: Recusa | null
+  /** Se a busca nos vídeos da pessoa já existe. */
+  buscaLigada: boolean
   aoEscolher: (arquivo: File) => void
   aoVerExemplo: () => void
 }
 
 /** A mesma folha do vídeo, ainda sem nomes: a pergunta sai do pico, e o vídeo entra onde vai ficar. */
-export function Inicio({ recusa, aoEscolher, aoVerExemplo }: Props) {
+export function Inicio({ recusa, buscaLigada, aoEscolher, aoVerExemplo }: Props) {
   const roteiro = useRef<HTMLElement>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
   const [pico, setPico] = useState(0)
@@ -100,6 +103,7 @@ export function Inicio({ recusa, aoEscolher, aoVerExemplo }: Props) {
         <div className="fala" role={recusa ? 'alert' : undefined}>
           <h1 ref={titulo}>{frase}</h1>
           <p>{texto}</p>
+          {!recusa && !buscaLigada && <p>{FRASE_SEM_BUSCA}</p>}
           {!recusa && <p className="privado">O vídeo não sai do seu computador.</p>}
         </div>
       </section>

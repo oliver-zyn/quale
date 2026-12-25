@@ -243,9 +243,12 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
 }) => {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
+  const icone = await page.locator('link[rel=icon]').evaluate((l: HTMLLinkElement) => l.href)
   const pedidos: string[] = []
   context.on('request', (r) => {
-    if (!/^(blob|data):/.test(r.url())) pedidos.push(r.url())
+    // O Chrome pede o ícone do site de novo a cada troca de tela.
+    if (r.url() === icone || /^(blob|data):/.test(r.url())) return
+    pedidos.push(r.url())
   })
   page.on('websocket', (w) => pedidos.push(w.url()))
   await context.setOffline(true)

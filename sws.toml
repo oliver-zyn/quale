@@ -1,0 +1,21 @@
+# static-web-server. O que está aqui vale por cima das variáveis SERVER_*.
+# Sem página de reserva (page-fallback): as telas usam o # do endereço, e arquivo que não existe
+# responde 404.
+
+[general]
+root = "/public"
+# Os padrões guardam .js e imagens por muito tempo mesmo com nome fixo: uma versão nova se
+# misturaria com a antiga.
+cache-control-headers = false
+# Quem comprime é o proxy na frente.
+compression = false
+
+[advanced]
+
+# Vale para tudo; o Dockerfile acrescenta no fim a regra dos arquivos com hash, que troca o
+# Cache-Control. O resto da política de segurança vai no HTML (vite.config.ts): frame-ancestors só
+# funciona por cabeçalho. O proxy já põe X-Content-Type-Options, Referrer-Policy e
+# Strict-Transport-Security.
+[[advanced.headers]]
+source = "**"
+headers = { Cache-Control = "no-cache", Content-Security-Policy = "frame-ancestors 'none'" }

@@ -136,7 +136,12 @@ export function App({ busca, guarda }: Props) {
           />
         )}
         {rota === 'inicio' && (
-          <Inicio recusa={recusa} aoEscolher={abrirArquivo} aoVerExemplo={sessao.abrirExemplo} />
+          <Inicio
+            recusa={recusa}
+            buscaLigada={!!busca}
+            aoEscolher={abrirArquivo}
+            aoVerExemplo={sessao.abrirExemplo}
+          />
         )}
         {rota === 'video' && abrindo && <Abrindo arquivo={abrindo} aoCancelar={sessao.cancelar} />}
         {rota === 'video' && !abrindo && aberto && (
