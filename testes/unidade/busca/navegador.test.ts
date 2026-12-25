@@ -7,12 +7,13 @@ import { criarBusca } from '../../../src/busca/navegador.ts'
 import { LUGARES, videoSintetico } from './sintetico.ts'
 
 const ler = (nome: string) => new Uint8Array(readFileSync(new URL(nome, import.meta.url))).buffer
-const passar = (ms = 0) => new Promise((ok) => setTimeout(ok, ms))
+/** Espera pelo que tem de acontecer, por mais lenta que a máquina esteja. */
+const ate = (conferir: () => void) => vi.waitFor(conferir, { timeout: 15_000, interval: 1 })
 const audio = () => ({ amostras: videoSintetico(), taxa: 22_050 })
 
 type Recebido = Pedido | Cancelamento
 
-describe('a página', () => {
+describe('a página', { timeout: 20_000 }, () => {
   /** Responde sozinho até abrir o vídeo; daí em diante, quem manda é o teste. */
   class WorkerFalso {
     static todos: WorkerFalso[] = []
@@ -25,25 +26,31 @@ describe('a página', () => {
     }
     postMessage(p: Recebido) {
       this.recebidos.push(p)
-      if (p.servico === 'preparar' || p.servico === 'abrir') this.pronto(p.id, undefined)
+      if (p.servico === 'preparar' || p.servico === 'abrir') void this.pronto(p.id, undefined)
       if (p.servico === 'ler')
-        this.pronto(p.id, { espectro: { quadros: 0, db: new Int16Array() }, bipes: [BIPE] })
+        void this.pronto(p.id, { espectro: { quadros: 0, db: new Int16Array() }, bipes: [BIPE] })
     }
     terminate() {
       this.fechado = true
     }
     pronto(id: number, resultado: unknown) {
-      this.dizer({ tipo: 'pronto', id, resultado })
+      return this.dizer({ tipo: 'pronto', id, resultado })
     }
+    /** A promessa se cumpre com a mensagem já entregue. */
     dizer(r: Resposta) {
-      setTimeout(() => this.onmessage?.({ data: r }))
+      return new Promise<void>((ok) =>
+        setTimeout(() => {
+          this.onmessage?.({ data: r })
+          ok()
+        }),
+      )
     }
     /** O último pedido deste tipo. */
     id(servico: Recebido['servico']) {
       return this.recebidos.findLast((p) => p.servico === servico)?.id
     }
     andou(servico: Recebido['servico'], parte: number, achados: Achado[] = []) {
-      this.dizer({ tipo: 'andamento', id: this.id(servico)!, andamento: { parte, achados } })
+      return this.dizer({ tipo: 'andamento', id: this.id(servico)!, andamento: { parte, achados } })
     }
   }
   const achado = (nome: string, segundos: number, nota: number): Achado => ({
@@ -71,7 +78,13 @@ describe('a página', () => {
     vi.restoreAllMocks()
   })
 
+  const EQUIPE = 3
+  const buscasPedidas = () =>
+    WorkerFalso.todos.flatMap((w) => w.recebidos).filter((p) => p.servico === 'procurar').length
+
+  /** Volta com a busca pedida a todos os Web Workers. */
   const comecar = async (som = audio()) => {
+    const antes = buscasPedidas()
     const controle = new AbortController()
     const avisos = { aoAndar: vi.fn(), aoAchar: vi.fn<AoProcurar['aoAchar']>() }
     const fim = busca.procurar(som, { sinal: controle.signal, ...avisos })
@@ -79,7 +92,7 @@ describe('a página', () => {
       () => 'terminou',
       (e: Error) => e.message || e.name,
     )
-    await passar(30)
+    await ate(() => expect(buscasPedidas()).toBe(antes + EQUIPE))
     return { som, controle, resultado, ...avisos }
   }
   const nomes = (chamada: { nome: string }[] | undefined) => chamada?.map((s) => s.nome)
@@ -101,8 +114,7 @@ describe('a página', () => {
     b!.dizer({ tipo: 'erro', id: b!.id('procurar')!, mensagem: 'faltou memória' })
     expect(await resultado).toBe('faltou memória')
     const antes = aoAndar.mock.calls.length
-    a!.andou('procurar', 0.7)
-    await passar(5)
+    await a!.andou('procurar', 0.7)
     expect(aoAndar).toHaveBeenCalledTimes(antes)
     for (const w of [a, c]) expect(w!.id('cancelar')).toBe(w!.id('procurar'))
   })
@@ -119,11 +131,10 @@ describe('a página', () => {
     const antigos = [...WorkerFalso.todos]
     antigos[1]!.onerror!({ message: 'caiu' })
     expect(await resultado).toBe('caiu')
-    await passar(5)
-    expect(antigos.every((w) => w.fechado)).toBe(true)
+    await ate(() => expect(antigos.every((w) => w.fechado)).toBe(true))
     await comecar(som)
-    expect(WorkerFalso.todos).toHaveLength(2 * antigos.length)
-    expect(WorkerFalso.todos.at(-1)!.id('procurar')).toBeDefined()
+    expect(WorkerFalso.todos).toHaveLength(2 * EQUIPE)
+    for (const w of WorkerFalso.todos.slice(EQUIPE)) expect(w.id('procurar')).toBeDefined()
   })
 
   test('os parecidos chegam em parte durante a busca, sem repetir página', async () => {
@@ -131,15 +142,15 @@ describe('a página', () => {
     const aoAchar = vi.fn()
     const trecho = { ini: 30, fim: 31 }
     const todos = busca.candidatos(som, trecho, new AbortController().signal, aoAchar)
-    await passar(5)
     const [a, b, c] = WorkerFalso.todos
-    a!.andou('candidatos', 0, [achado('Um', 30, 3)])
-    b!.andou('candidatos', 0, [achado('Bipe', 30, 5)])
-    await passar(5)
+    await ate(() => {
+      for (const w of [a, b, c]) expect(w!.id('candidatos')).toBeDefined()
+    })
+    await a!.andou('candidatos', 0, [achado('Um', 30, 3)])
+    await b!.andou('candidatos', 0, [achado('Bipe', 30, 5)])
     expect(aoAchar).not.toHaveBeenCalled()
     c!.pronto(c!.id('candidatos')!, [achado('Dois', 30, 4)])
-    await passar(5)
-    expect(aoAchar).toHaveBeenCalledTimes(1)
+    await ate(() => expect(aoAchar).toHaveBeenCalledTimes(1))
     expect(nomes(aoAchar.mock.lastCall![0])).toEqual(['Bipe', 'Dois', 'Um'])
     a!.pronto(a!.id('candidatos')!, [achado('Três', 30, 6), achado('Um', 30, 3)])
     b!.pronto(b!.id('candidatos')!, [achado('Bipe', 30, 5)])
@@ -168,7 +179,7 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
   }
   const pedir = (p: Recebido) => escopo.onmessage!({ data: p })
   const fim = (id: number) => respostas.find((r) => r.id === id && r.tipo !== 'andamento')
-  const esperar = (id: number) => vi.waitFor(() => expect(fim(id)).toBeDefined(), 15_000)
+  const esperar = (id: number) => ate(() => expect(fim(id)).toBeDefined())
   const andamentos = (id: number) => respostas.filter((r) => r.id === id && r.tipo === 'andamento')
 
   beforeEach(async () => {
