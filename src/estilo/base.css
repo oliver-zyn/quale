@@ -258,8 +258,7 @@ main {
   border: 0;
   background: none;
   padding: 0;
-  /* Alvo do tamanho dos outros botões, sem engrossar a faixa. */
-  min-height: var(--alt-controle);
+  /* Esticado até as bordas da faixa, o alvo passa de 44 px sem engrossá-la. */
   margin: calc(var(--esp-3) * -1) 0;
   text-decoration: underline;
   text-underline-offset: var(--sublinhado);

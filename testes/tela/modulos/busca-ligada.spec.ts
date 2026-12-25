@@ -256,19 +256,21 @@ test('"Desfazer" depois de abrir outro vídeo não mexe no novo', async ({ page 
     '/src/busca/ligada.ts',
     buscaFalsa(`
       window.vez = (window.vez ?? 0) + 1
-      aoAchar([som('Do video ' + window.vez, 2)])`),
+      aoAchar([som('Do video ' + window.vez, 2, 'talvez')])`),
   )
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
+  // Confirmado, o som voltaria mesmo por cima da lista da busca do vídeo novo.
+  await page.getByRole('button', { name: 'É este: Do video 1' }).click()
   await page.getByRole('button', { name: 'Não é Do video 1, ver parecidos' }).click()
   await page.getByRole('button', { name: 'Tirar da lista' }).click()
   await page.getByRole('button', { name: 'Novo vídeo' }).click()
   await abrirVideo(page, video('com-som.webm'))
   const linhas = page.locator('.linhas .vai')
-  await expect(linhas).toHaveText(['0:02,0 Do video 2'])
+  await expect(linhas).toHaveText(['0:02,0 Talvez Do video 2'])
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
-  await expect(linhas).toHaveText(['0:02,0 Do video 2'])
+  await expect(linhas).toHaveText(['0:02,0 Talvez Do video 2'])
 })
 
 test('tirar o último som de uma busca que falhou leva o foco ao "Tentar de novo"', async ({
