@@ -63,7 +63,7 @@ jobs:
           for u in / /index.html /licencas.txt /previa.png /icone.svg; do
             exigir "$u" 'HTTP/1.1 200 OK'
             exigir "$u" 'cache-control: no-cache'
-            exigir "$u" "content-security-policy: frame-ancestors 'none'"
+            exigir "$u" "content-security-policy: frame-ancestors 'none'; connect-src 'self'"
             revalida "$u"
           done
           exigir / 'content-type: text/html.*'
@@ -74,8 +74,13 @@ jobs:
           for a in "${assets[@]}"; do
             exigir "/$a" 'HTTP/1.1 200 OK'
             exigir "/$a" 'cache-control: public, max-age=31536000, immutable'
-            exigir "/$a" "content-security-policy: frame-ancestors 'none'"
+            case "$a" in
+              *.wasm) exigir "/$a" 'content-type: application/wasm' ;;
+              *.qcat) exigir "/$a" 'content-type: application/octet-stream' ;;
+            esac
+            exigir "/$a" "content-security-policy: frame-ancestors 'none'; connect-src 'self'"
           done
+          [[ "${assets[*]}" == *.wasm* && "${assets[*]}" == *.qcat* ]] || { echo '::error::falta a busca em assets/'; exit 1; }
           for u in /nao-existe /meus-sons /assets/nao-existe.js; do
             exigir "$u" 'HTTP/1.1 404 Not Found'
             exigir "$u" 'cache-control: no-cache'
