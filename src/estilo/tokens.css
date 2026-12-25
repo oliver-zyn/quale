@@ -1,0 +1,108 @@
+/* Grafite e marca-texto. O amarelo quer dizer uma coisa só: o som de agora e o que fazer com ele.
+   Toda cor e toda medida do site sai daqui. */
+:root {
+  --cor-fundo: #1e1e1c;
+  --cor-superficie: #31312d;
+  --cor-texto: #eeede7;
+  --cor-texto-2: #a9a8a0;
+  --cor-traco: #83827b;
+  --cor-destaque: #f5dc66;
+  --cor-destaque-forte: #ffec94;
+  --cor-sobre-destaque: #1e1e1c;
+  --cor-trecho: rgba(245, 220, 102, 0.24);
+  --cor-foco: #ffffff;
+
+  --fonte: 'Zilla Slab', Rockwell, Georgia, serif;
+  --peso: 400;
+  --peso-forte: 500;
+  --texto: 17px;
+  --texto-fala: calc(var(--texto) * 1.2);
+  --texto-nome: 28px;
+  --texto-titulo: clamp(44px, 5.6vw, 104px);
+
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 20px;
+  --esp-5: 32px;
+  --esp-6: 64px;
+  --raio: 4px;
+  --margem: 48px;
+  --pe: 44px;
+
+  --traco-fino: 1px;
+  --traco: 1.5px;
+  --traco-medio: 2px;
+  --traco-forte: 2.5px;
+  --traco-ponta: 3px;
+  --sublinhado: 4px;
+
+  --alt-topo: 76px;
+  --alt-controle: 36px;
+  --alt-controle-grande: 48px;
+  --alt-toque: 44px;
+  --alt-linha: 50px;
+  --alt-linha-salvo: 68px;
+  --alt-onda-minima: 420px;
+  --larg-onda: 88px;
+  --passo-da-onda: 4px;
+  --larg-fio: 72px;
+  --vao-do-fio: 14px;
+  --larg-instante: 62px;
+  --larg-video: 304px;
+  --larg-origem: 80px;
+  --larg-campo: 460px;
+  --larg-texto: 620px;
+  --vao-video: 64px;
+  --icone: 20px;
+  --pega: 24px;
+  --bolinha: 10px;
+  --fora-da-onda: 14px;
+  --larg-mini: 40px;
+  --alt-mini: 56px;
+  --larg-video-pequeno: 76px;
+  --alt-video-pequeno: 108px;
+  /* O que fica acima e abaixo do vídeo na janela. */
+  --resto-do-video: 162px;
+  --resto-da-abertura: 122px;
+
+  --rapido: 0.15s;
+}
+@media (min-width: 1600px) {
+  :root {
+    --texto: 18px;
+    --texto-nome: 34px;
+    --margem: 96px;
+    --alt-linha: 60px;
+    --larg-onda: 140px;
+    --larg-fio: 110px;
+    --larg-instante: 72px;
+    --larg-video: 456px;
+    --vao-video: 120px;
+  }
+}
+@media (max-width: 1020px) {
+  :root {
+    --margem: 28px;
+    --larg-video: 220px;
+    --vao-video: 32px;
+    --larg-fio: 48px;
+    --texto-nome: 24px;
+  }
+}
+@media (max-width: 700px) {
+  :root {
+    --margem: 16px;
+    --alt-topo: 60px;
+    --alt-linha: 88px;
+    --larg-onda: 40px;
+    --larg-fio: 26px;
+    --larg-instante: 56px;
+    --texto-nome: 23px;
+  }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  :root {
+    --alt-controle: 44px;
+  }
+}

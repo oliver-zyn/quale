@@ -1,0 +1,291 @@
+@font-face {
+  font-family: 'Zilla Slab';
+  src: url(../fontes/zilla-400.woff2) format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Zilla Slab';
+  src: url(../fontes/zilla-500.woff2) format('woff2');
+  font-weight: 500;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  background: var(--cor-fundo);
+}
+body {
+  margin: 0;
+  background: var(--cor-fundo);
+  color: var(--cor-texto-2);
+  font: var(--peso) var(--texto) / 1.45 var(--fonte);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+}
+ol {
+  list-style: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+canvas,
+video {
+  display: block;
+}
+:focus-visible {
+  outline: var(--traco-medio) solid var(--cor-foco);
+  outline-offset: var(--traco-ponta);
+  border-radius: var(--raio);
+}
+/* Recebem o foco por código, para o leitor de tela; não são controles. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+.so-leitor {
+  position: absolute;
+  width: var(--traco-fino);
+  height: var(--traco-fino);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* O nome é sempre o maior texto da tela. */
+.nome {
+  font-size: var(--texto-nome);
+  line-height: 1.15;
+  font-weight: var(--peso-forte);
+  color: var(--cor-texto);
+  overflow-wrap: anywhere;
+}
+
+/* Botões são só texto; o cheio é a ação da vez. */
+.bt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--alt-controle);
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--cor-texto-2);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bt:disabled {
+  color: var(--cor-traco);
+  cursor: default;
+  text-decoration: none;
+}
+.bt.principal {
+  color: var(--cor-texto);
+}
+.bt.icone {
+  width: var(--alt-controle);
+  padding: 0;
+  flex: none;
+  color: var(--cor-traco);
+}
+.bt.puro {
+  padding: 0;
+}
+.bt:hover:not(:disabled),
+.bt.icone:hover,
+.bt[aria-current],
+.bt.tocar,
+.bt.icone[aria-pressed='true'] {
+  color: var(--cor-texto);
+}
+.bt:not(.icone, .cheio, :disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: var(--sublinhado);
+}
+.bt.cheio {
+  background: var(--cor-destaque);
+  color: var(--cor-sobre-destaque);
+  font-weight: var(--peso-forte);
+}
+.bt.cheio:hover {
+  background: var(--cor-destaque-forte);
+}
+.ic {
+  width: var(--icone);
+  height: var(--icone);
+}
+.acoes {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.vaga {
+  width: var(--alt-controle);
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.topo {
+  height: var(--alt-topo);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--margem);
+}
+.topo nav {
+  display: flex;
+  gap: var(--esp-3);
+  margin-right: calc(var(--esp-3) * -1);
+}
+.marca {
+  color: var(--cor-texto);
+  text-decoration: none;
+  font-size: var(--texto-nome);
+  font-weight: var(--peso-forte);
+  line-height: 1;
+}
+.conta {
+  margin-left: var(--esp-2);
+  color: var(--cor-texto-2);
+}
+.vazio {
+  display: grid;
+  gap: var(--esp-3);
+  justify-items: start;
+  max-width: 52ch;
+  padding-top: var(--esp-2);
+}
+.vazio .bt.cheio {
+  margin-top: var(--esp-2);
+}
+
+/* A folha: onda, fio e nome; o vídeo preso à direita. */
+.folha {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--larg-video);
+  gap: var(--vao-video);
+  padding: 0 var(--margem);
+}
+.roteiro {
+  position: relative;
+}
+.margem {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--larg-onda);
+  height: 100%;
+}
+.onda {
+  width: 100%;
+  height: 100%;
+  color: var(--cor-traco);
+}
+.fios {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--larg-onda) + var(--larg-fio));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.fios path {
+  fill: none;
+  stroke: var(--cor-traco);
+  stroke-width: var(--traco);
+}
+.fios .talvez {
+  stroke-dasharray: 6 5;
+}
+.fios .semnome {
+  stroke-dasharray: 0.1 6;
+  stroke-width: var(--traco-forte);
+  stroke-linecap: round;
+}
+.fios .atual {
+  stroke: var(--cor-destaque);
+  stroke-width: var(--traco-forte);
+}
+.ao-lado {
+  position: sticky;
+  top: var(--esp-4);
+  align-self: start;
+}
+
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: var(--pega);
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  gap: var(--esp-4);
+  width: max-content;
+  max-width: calc(100vw - var(--esp-5));
+  padding: var(--esp-3) var(--esp-4);
+  border-radius: var(--raio);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+  overflow-wrap: anywhere;
+}
+.aviso button {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: var(--pega);
+  text-decoration: underline;
+  text-underline-offset: var(--sublinhado);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+.aviso :focus-visible {
+  outline-color: var(--cor-fundo);
+}
+
+@media (max-width: 700px) {
+  .topo nav {
+    gap: 0;
+  }
+  .topo .bt {
+    padding: 0 var(--esp-2);
+  }
+  .folha {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
