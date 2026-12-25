@@ -149,6 +149,17 @@ test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({
   expect(paradas).toBeGreaterThan(40)
 })
 
+test('com a aba escondida, pausa', async ({ page }) => {
+  await abrirExemplo(page)
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
+})
+
 test('com movimento reduzido nada desliza', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await abrirExemplo(page)
@@ -170,5 +181,12 @@ test('no toque, um toque na onda leva o vídeo e não marca trecho', async ({ br
   await page.touchscreen.tap(r.x + 20, r.y + r.height * 0.3)
   expect(await posicao(page)).toBeCloseTo(DURACAO * 0.3, 0)
   await expect(page.locator('.painel')).toHaveCount(0)
+
+  // O painel abre longe do topo, ao lado do trecho: a página precisa ir até ele.
+  await page.getByRole('slider', { name: 'Posição no vídeo' }).press('End')
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.getByRole('button', { name: 'Marcar trecho' }).tap()
+  await expect(page.locator('.painel h2')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Ouvir o trecho' })).toBeInViewport()
   await contexto.close()
 })

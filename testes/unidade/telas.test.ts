@@ -66,6 +66,7 @@ test('som da busca sem link https não entra na tela', () => {
     certeza: 'certo',
   }
   expect(doAchado(achado)).toBeNull()
+  expect(doAchado({ ...achado, nome: ' ', pagina: 'https://a.b/' })).toBeNull()
   expect(doAchado({ ...achado, pagina: 'https://a.b/' })).toMatchObject({ estado: 'certo' })
 })
 

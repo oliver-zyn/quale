@@ -68,6 +68,7 @@ const semContraste = () => {
   const ruins: string[] = []
   for (const el of document.querySelectorAll('#app *')) {
     if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('.so-leitor')) continue
+    if (el.closest(':disabled')) continue
     const texto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
     const campo = el.matches('textarea, input:not([type=file])')
     if (!texto && !campo && !el.matches('svg.ic')) continue

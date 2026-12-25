@@ -51,6 +51,23 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
   expect(cores, 'a miniatura tem imagem, e não um quadro preto').toBeGreaterThan(2)
 })
 
+test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(
+      "aoAchar({ nome: 'Apito', pagina: 'https://a.b/apito', instante: 2, certeza: 'certo' })",
+    ),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await page.getByRole('button', { name: 'Salvar Apito' }).click()
+  await page.getByRole('button', { name: 'Novo vídeo' }).click()
+  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
+  await page.getByRole('button', { name: /^Meus sons/ }).click()
+  await expect(page.locator('.grupo img')).toHaveCount(1)
+})
+
 test('busca que falha no meio avisa e mantém o que achou', async ({ page }) => {
   await trocarModulo(
     page,
