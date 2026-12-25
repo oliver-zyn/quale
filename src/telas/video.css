@@ -1,0 +1,330 @@
+.cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--esp-4);
+  align-items: center;
+  min-height: var(--alt-controle);
+  margin-bottom: var(--esp-3);
+  overflow-wrap: anywhere;
+}
+.cabeca .sem-busca {
+  color: var(--cor-texto);
+}
+.partitura {
+  position: relative;
+  margin-bottom: var(--pe);
+  height: var(--alt-partitura);
+}
+.partitura .margem {
+  height: var(--alt-onda);
+  cursor: crosshair;
+  user-select: none;
+}
+.linhas {
+  position: relative;
+  margin-left: calc(var(--larg-onda) + var(--larg-fio));
+}
+.linha {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  transform: translateY(var(--y));
+  min-height: var(--alt-linha);
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+.vai {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--alt-toque);
+  display: flex;
+  align-items: baseline;
+  padding: var(--esp-1) 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.instante {
+  flex: none;
+  width: var(--larg-instante);
+}
+.vai .nome {
+  transition: color var(--rapido);
+}
+.vai:hover .nome {
+  text-decoration: underline;
+  text-decoration-thickness: var(--traco);
+  text-underline-offset: var(--sublinhado);
+}
+.talvez .nome,
+.semnome .nome {
+  font-weight: var(--peso);
+}
+.nome i {
+  font-style: normal;
+  color: var(--cor-texto-2);
+}
+.semnome .nome {
+  color: var(--cor-texto-2);
+}
+.linha.atual .nome,
+.linha.atual .nome i,
+.linha.atual .instante {
+  color: var(--cor-destaque);
+}
+.linha.certo .bt.principal:not(:hover) {
+  color: var(--cor-texto-2);
+}
+.linha.atual .vai ~ .acoes .bt.principal {
+  background: var(--cor-destaque);
+  color: var(--cor-sobre-destaque);
+  font-weight: var(--peso-forte);
+}
+.linha.atual .vai ~ .acoes .bt.principal:hover {
+  background: var(--cor-destaque-forte);
+  text-decoration: none;
+}
+
+.agulha {
+  position: absolute;
+  left: calc(var(--fora-da-onda) * -1);
+  right: 0;
+  top: calc(var(--p, 0) * 100%);
+  height: var(--pega);
+  margin-top: calc(var(--pega) / -2);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.agulha::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 45%;
+  top: calc((var(--pega) - var(--traco-medio)) / 2);
+  height: var(--traco-medio);
+  background: var(--cor-destaque);
+}
+.agulha::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc((var(--pega) - var(--bolinha)) / 2);
+  width: var(--bolinha);
+  height: var(--bolinha);
+  border-radius: 50%;
+  background: var(--cor-destaque);
+}
+.procurando .agulha,
+.procurando .margem {
+  cursor: default;
+}
+.trecho {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--i) * 100%);
+  height: calc((var(--f) - var(--i)) * 100%);
+  background: var(--cor-trecho);
+}
+.ponta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--pega);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.ponta::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--traco-ponta);
+  background: var(--cor-destaque);
+}
+.ponta.ini {
+  top: calc(var(--pega) * -1);
+}
+.ponta.ini::after {
+  bottom: 0;
+}
+.ponta.fim {
+  bottom: calc(var(--pega) * -1);
+}
+.ponta.fim::after {
+  top: 0;
+}
+/* Com um trecho aberto, quem se mexe são as pontas; da agulha fica só o traço de onde está tocando. */
+.marcando .agulha {
+  visibility: hidden;
+}
+.marcando .agulha::before {
+  visibility: visible;
+  right: 0;
+  height: var(--traco-fino);
+}
+
+.palco {
+  width: 100%;
+  aspect-ratio: var(--proporcao, 9 / 16);
+  max-height: calc(100dvh - var(--resto-do-video));
+  border-radius: var(--raio);
+  overflow: hidden;
+  background: var(--cor-superficie);
+  cursor: pointer;
+}
+.palco > * {
+  width: 100%;
+  height: 100%;
+}
+.transporte {
+  display: flex;
+  align-items: center;
+  margin: var(--esp-2) calc(var(--esp-2) * -1) 0;
+}
+.relogio {
+  flex: 1;
+  padding-left: var(--esp-1);
+}
+.agora {
+  color: var(--cor-texto);
+}
+.faltou {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--esp-2);
+}
+.faltou .bt {
+  padding: 0;
+}
+.procurando .transporte,
+.procurando .faltou,
+.sem-sons .faltou,
+.marcando .faltou {
+  visibility: hidden;
+}
+
+.painel {
+  flex: 1;
+  min-width: 0;
+}
+.painel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--alt-linha);
+}
+.painel header .nome {
+  color: var(--cor-destaque);
+}
+.faixa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-4);
+}
+.cands {
+  margin: var(--esp-4) 0 var(--esp-3);
+}
+.cands li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: var(--alt-linha);
+}
+.cands .nome {
+  min-width: 0;
+}
+.cands .acoes {
+  margin-right: calc(var(--esp-3) * -1);
+}
+.painel > p:not(.faixa) {
+  margin-top: var(--esp-3);
+}
+.fim {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+.fim .bt.principal {
+  padding: 0;
+}
+.painel form {
+  display: grid;
+  gap: var(--esp-3);
+  margin-top: var(--esp-4);
+}
+.painel form p {
+  max-width: var(--larg-texto);
+}
+.painel textarea {
+  width: 100%;
+  max-width: var(--larg-texto);
+  padding: var(--esp-3);
+  border: var(--traco) solid var(--cor-traco);
+  border-radius: var(--raio);
+  background: none;
+  color: var(--cor-texto);
+  resize: vertical;
+}
+.painel ::placeholder {
+  color: var(--cor-texto-2);
+  opacity: 1;
+}
+.painel .falta {
+  color: var(--cor-texto);
+}
+
+@media (max-width: 700px) {
+  .folha:not(.abertura) .ao-lado {
+    order: -1;
+    top: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: var(--larg-video-pequeno) minmax(0, 1fr);
+    column-gap: var(--esp-3);
+    align-items: center;
+    padding: var(--esp-2) 0 var(--esp-3);
+    background: var(--cor-fundo);
+  }
+  .palco {
+    grid-row: 1 / 3;
+    height: var(--alt-video-pequeno);
+    aspect-ratio: auto;
+  }
+  .palco > video {
+    object-fit: cover;
+  }
+  .transporte {
+    margin: 0 calc(var(--esp-2) * -1);
+  }
+  .linha {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+  }
+  .vai {
+    flex: none;
+  }
+  .linha > .acoes {
+    margin-left: calc(var(--larg-instante) - var(--esp-3));
+  }
+  .cands li {
+    display: block;
+    padding: var(--esp-2) 0;
+  }
+  .cands .acoes {
+    margin: 0 calc(var(--esp-3) * -1);
+  }
+  .painel {
+    scroll-margin-top: calc(var(--alt-video-pequeno) + var(--esp-5));
+  }
+}
