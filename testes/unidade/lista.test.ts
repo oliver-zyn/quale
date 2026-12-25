@@ -56,6 +56,8 @@ test.each([
 
 test('recusa versão desconhecida e arquivo grande demais', async () => {
   expect(lerLista(arquivo([], { versao: 2 }))).toEqual({ ok: false, motivo: 'versao' })
+  const demais = Array.from({ length: 5001 }, (_, i) => som(i, { miniatura: null }))
+  expect(lerLista(arquivo(demais))).toEqual({ ok: false, motivo: 'grande' })
   const grande = new File(['a'.repeat(TAMANHO_MAXIMO + 1)], 'lista.json')
   const ler = vi.spyOn(grande, 'text')
   expect(await abrirLista(grande)).toEqual({ ok: false, motivo: 'grande' })
@@ -91,7 +93,7 @@ class Local {
 test('guardar, tirar e devolver ao mesmo lugar', () => {
   const local = new Local()
   const guarda = new Guarda(local)
-  for (const n of [1, 2, 3]) expect(guarda.salvar(som(n))).toBe(true)
+  for (const n of [1, 2, 3]) expect(guarda.salvar(som(n))).toBe('guardou')
   expect(guarda.sons().map((s) => s.nome)).toEqual(['Som 3', 'Som 2', 'Som 1'])
   guarda.tirar(som(2).pagina)
   guarda.devolver(som(2), 1)
@@ -114,13 +116,13 @@ test('se o navegador recusa guardar, avisa e a lista segue valendo na página', 
   const guarda = new Guarda(local)
   guarda.salvar(som(1))
   local.cheio = true
-  expect(guarda.salvar(som(2))).toBe(false)
-  expect(guarda.salvar(som(3))).toBe(false)
+  expect(guarda.salvar(som(2))).toBe('so-na-pagina')
+  expect(guarda.salvar(som(3))).toBe('so-na-pagina')
   expect(guarda.sons()).toHaveLength(3)
   local.cheio = false
-  expect(guarda.salvar(som(4))).toBe(true)
+  expect(guarda.salvar(som(4))).toBe('guardou')
   expect(new Guarda(local).sons()).toHaveLength(4)
-  expect(new Guarda(null).salvar(som(1))).toBe(false)
+  expect(new Guarda(null).salvar(som(1))).toBe('so-na-pagina')
 })
 
 test('lista aberta que não cabe não muda nada', () => {
@@ -128,8 +130,30 @@ test('lista aberta que não cabe não muda nada', () => {
   const guarda = new Guarda(local)
   guarda.salvar(som(1))
   local.cheio = true
-  expect(guarda.juntar([som(2)])).toBe(false)
+  expect(guarda.juntar([som(2)])).toBe('sem-espaco')
   expect(guarda.sons()).toEqual([som(1)])
+})
+
+test('tudo o que é aceito volta depois de recarregar', () => {
+  const local = new Local()
+  const guarda = new Guarda(local)
+  guarda.salvar(som(1))
+  // Cada "é" ocupa 6 caracteres no endereço normalizado.
+  const longo = lerLista(arquivo([som(2, { pagina: `https://a.b/${'é'.repeat(700)}` })]))
+  expect(longo.ok).toBe(false)
+  expect(new Guarda(local).sons()).toEqual(guarda.sons())
+
+  const cheia = lerLista(
+    arquivo(Array.from({ length: 5000 }, (_, i) => som(i + 2, { miniatura: null }))),
+  )
+  expect(cheia.ok).toBe(true)
+  if (cheia.ok) expect(guarda.juntar(cheia.sons)).toBe('cheia')
+  expect(new Guarda(local).sons()).toEqual(guarda.sons())
+  expect(guarda.sons()).toEqual([som(1)])
+
+  if (cheia.ok) guarda.juntar(cheia.sons.slice(1))
+  expect(guarda.salvar(som(9999))).toBe('cheia')
+  expect(new Guarda(local).sons()).toHaveLength(5000)
 })
 
 test('o que estava guardado e não dá para ler vai para o lado, e não para o lixo', () => {
@@ -137,6 +161,6 @@ test('o que estava guardado e não dá para ler vai para o lado, e não para o l
   local.dados.set(CHAVE, arquivo([som(1)], { versao: 9 }))
   const guarda = new Guarda(local)
   expect(guarda.sons()).toEqual([])
-  expect(guarda.salvar(som(2))).toBe(true)
+  expect(guarda.salvar(som(2))).toBe('guardou')
   expect(local.dados.get(`${CHAVE}-ilegivel`)).toContain('"versao":9')
 })

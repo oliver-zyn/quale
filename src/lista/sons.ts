@@ -10,8 +10,9 @@ export interface SomSalvo extends SomDoCatalogo {
 
 export const VERSAO = 1
 const FORMATO = 'lista-de-sons'
-export const TAMANHO_MAXIMO = 10 * 1024 * 1024
-const MAXIMO_DE_SONS = 5000
+/** Maior do que qualquer lista que o navegador consegue guardar: o que se baixa sempre abre. */
+export const TAMANHO_MAXIMO = 16 * 1024 * 1024
+export const MAXIMO_DE_SONS = 5000
 const MAXIMO_DO_TEXTO = 300
 const MAXIMO_DO_LINK = 2000
 const MAXIMO_DA_MINIATURA = 60_000
@@ -22,10 +23,12 @@ export type Leitura =
 
 /** O endereço normalizado, ou null se não for um link https comum. */
 export function linkSeguro(valor: unknown): string | null {
-  if (typeof valor !== 'string' || valor.length > MAXIMO_DO_LINK) return null
+  if (typeof valor !== 'string') return null
   try {
     const url = new URL(valor)
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    // Normalizado, o link cresce: o limite vale para o que será guardado e lido de volta.
+    return url.href.length <= MAXIMO_DO_LINK ? url.href : null
   } catch {
     return null
   }

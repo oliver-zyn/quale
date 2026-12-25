@@ -1,7 +1,15 @@
 import type { SomSalvo } from './sons.ts'
-import { escreverLista, juntar, lerLista } from './sons.ts'
+import { escreverLista, juntar, lerLista, MAXIMO_DE_SONS } from './sons.ts'
 
 export const CHAVE = 'meus-sons'
+
+/**
+ * - `guardou`: está no navegador.
+ * - `so-na-pagina`: ele recusou; a mudança vale até fechar a página.
+ * - `sem-espaco`: ele recusou, e nada mudou.
+ * - `cheia`: passaria do máximo de sons, e nada mudou.
+ */
+export type Resultado = 'guardou' | 'so-na-pagina' | 'sem-espaco' | 'cheia'
 
 type Local = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -37,7 +45,6 @@ export class Guarda {
 
   tem = (pagina: string) => this.#sons.some((s) => s.pagina === pagina)
 
-  /** As ações devolvem se o navegador guardou. */
   salvar = (som: SomSalvo) => this.#mudar((sons) => juntar([som], sons))
 
   tirar = (pagina: string) => this.#mudar((sons) => sons.filter((s) => s.pagina !== pagina))
@@ -48,21 +55,25 @@ export class Guarda {
       sons.some((s) => s.pagina === som.pagina) ? sons : sons.toSpliced(lugar, 0, som),
     )
 
+  /** Se a imagem não couber, o som continua guardado sem ela. */
   porMiniatura = (pagina: string, miniatura: string) =>
-    this.#mudar((sons) => sons.map((s) => (s.pagina === pagina ? { ...s, miniatura } : s)))
+    this.#mudar((sons) => sons.map((s) => (s.pagina === pagina ? { ...s, miniatura } : s)), true)
 
   /** Junta uma lista aberta. Se o navegador não tiver espaço para ela, nada muda. */
   juntar = (novos: SomSalvo[]) => this.#mudar((sons) => juntar(sons, novos), true)
 
-  #mudar(mudanca: (sons: SomSalvo[]) => SomSalvo[], tudoOuNada = false) {
+  #mudar(mudanca: (sons: SomSalvo[]) => SomSalvo[], tudoOuNada = false): Resultado {
     // Parte do que está no navegador, e não da memória: outra aba pode ter salvado algo.
-    const novos = mudanca(this.#soNestaPagina ? this.#sons : this.#doNavegador())
+    const antes = this.#soNestaPagina ? this.#sons : this.#doNavegador()
+    const novos = mudanca(antes)
+    // Acima do máximo, a lista guardada não abriria de novo.
+    if (novos.length > MAXIMO_DE_SONS && novos.length > antes.length) return 'cheia'
     const guardou = this.#gravar(CHAVE, escreverLista(novos))
-    if (!guardou && tudoOuNada) return false
+    if (!guardou && tudoOuNada) return 'sem-espaco'
     this.#soNestaPagina = !guardou
     this.#sons = novos
     this.#avisar()
-    return guardou
+    return guardou ? 'guardou' : 'so-na-pagina'
   }
 
   #doNavegador() {
