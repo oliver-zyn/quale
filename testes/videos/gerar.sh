@@ -15,6 +15,14 @@ f -f lavfi -i "$imagem" -f lavfi -i "$som" "${vp9[@]}" -c:a libopus -b:a 32k com
 f -f lavfi -i "$imagem" -f lavfi -i "$som" "${vp9[@]}" -c:a libopus -b:a 32k -f webm pipe:1 | cat > sem-duracao.webm
 f -f lavfi -i "$imagem" "${h264[@]}" -an sem-audio.mp4
 f -f lavfi -i "$imagem" -an "${vp9[@]}" sem-audio.webm
+# A faixa de som começa 2 s depois da imagem, com o apito aos 4 s do vídeo.
+apito="aevalsrc='0.6*sin(2*PI*880*t)*between(t,2,2.4)':s=44100:d=4"
+f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${h264[@]}" -c:a aac -b:a 48k som-atrasado.mp4
+f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${vp9[@]}" -c:a libopus -b:a 32k som-atrasado.webm
+# Vermelho e, dos 3 s em diante, azul. O apito aos 4 s só toca no canal direito.
+f -f lavfi -i "color=red:s=180x320:r=12:d=3" -f lavfi -i "color=blue:s=180x320:r=12:d=3" \
+  -f lavfi -i "aevalsrc='0|0.6*sin(2*PI*880*t)*between(t,4,4.4)':s=44100:d=6" \
+  -filter_complex "[0][1]concat[v]" -map "[v]" -map 2 "${h264[@]}" -c:a aac -b:a 64k canal-direito.mp4
 # Áudio que o Chrome não lê.
 f -f lavfi -i "$imagem" -f lavfi -i "$som" "${h264[@]}" -c:a alac -ar 8000 audio-desconhecido.mov
 f -f lavfi -i "testsrc=s=320x180:r=12:d=60" -f lavfi -i "anoisesrc=a=0.02:d=60" "${h264[@]}" -crf 45 -c:a aac -b:a 24k um-minuto.mp4

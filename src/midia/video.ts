@@ -1,3 +1,4 @@
+import { BlobSource, Input, MP4, QTFF, WEBM } from 'mediabunny'
 import type { Audio } from '../busca/contrato.ts'
 import type { Midia } from './midia.ts'
 import { ALTURA, fazerMiniatura, LARGURA } from './miniatura.ts'
@@ -72,38 +73,53 @@ async function acharDuracao(video: HTMLVideoElement, sinal: AbortSignal) {
 }
 
 /**
- * Se o MP4 ou MOV declara uma faixa de som que o navegador não soube ler. O índice do arquivo fica no
- * começo ou no fim, e cada faixa traz "hdlr", 8 bytes e o tipo: "soun" é som. O WebM não precisa:
- * só guarda áudio que os navegadores leem.
+ * Em que segundo do vídeo a faixa de som começa. A leitura do áudio joga essa informação fora, e sem
+ * ela a onda e os instantes da busca sairiam adiantados. Recusa cedo o vídeo sem faixa de som.
  */
-async function declaraSom(arquivo: File) {
-  const pedaco = 8 * 1024 * 1024
-  const pontas = [arquivo.slice(0, pedaco), arquivo.slice(-pedaco)]
-  for (const ponta of pontas) {
-    const texto = new TextDecoder('latin1').decode(await ponta.arrayBuffer())
-    if (/hdlr[^]{8}soun/.test(texto)) return true
+async function comecoDoSom(arquivo: File) {
+  const entrada = new Input({ source: new BlobSource(arquivo), formats: [MP4, QTFF, WEBM] })
+  try {
+    const faixa = await entrada.getPrimaryAudioTrack()
+    if (!faixa) throw new ErroDeVideo('sem-audio')
+    return Math.max(0, await faixa.getFirstTimestamp())
+  } catch (e) {
+    if (e instanceof ErroDeVideo) throw e
+    throw new ErroDeVideo('audio-ilegivel')
+  } finally {
+    entrada.dispose()
   }
-  return false
 }
 
-async function lerAudio(arquivo: File): Promise<Audio> {
-  let dados: ArrayBuffer
-  try {
-    dados = await arquivo.arrayBuffer()
-  } catch {
-    throw new ErroDeVideo('ilegivel')
+// Cancelar não para uma leitura que já começou: uma de cada vez, para a memória não somar.
+let leitura: Promise<unknown> = Promise.resolve()
+
+function lerAudio(arquivo: File, duracao: number, sinal: AbortSignal): Promise<Audio> {
+  const ler = async () => {
+    sinal.throwIfAborted()
+    const comeco = Math.min(duracao, await comecoDoSom(arquivo))
+    let dados: ArrayBuffer
+    try {
+      dados = await arquivo.arrayBuffer()
+    } catch {
+      throw new ErroDeVideo('ilegivel')
+    }
+    sinal.throwIfAborted()
+    let lido: AudioBuffer
+    try {
+      lido = await new OfflineAudioContext(1, 1, TAXA).decodeAudioData(dados)
+    } catch {
+      throw new ErroDeVideo('audio-ilegivel')
+    }
+    const canais = Array.from({ length: lido.numberOfChannels }, (_, i) => lido.getChannelData(i))
+    const antes = Math.round(comeco * TAXA)
+    const amostras = new Float32Array(antes + lido.length)
+    for (const canal of canais)
+      for (let i = 0; i < canal.length; i++) amostras[antes + i]! += canal[i]! / canais.length
+    return { amostras, taxa: TAXA }
   }
-  let lido: AudioBuffer
-  try {
-    lido = await new OfflineAudioContext(1, 1, TAXA).decodeAudioData(dados)
-  } catch {
-    throw new ErroDeVideo((await declaraSom(arquivo)) ? 'audio-ilegivel' : 'sem-audio')
-  }
-  const canais = Array.from({ length: lido.numberOfChannels }, (_, i) => lido.getChannelData(i))
-  const amostras = new Float32Array(lido.length)
-  for (const canal of canais)
-    for (let i = 0; i < amostras.length; i++) amostras[i]! += canal[i]! / canais.length
-  return { amostras, taxa: TAXA }
+  const esta = leitura.then(ler)
+  leitura = esta.catch(() => {})
+  return esta
 }
 
 class TocadorDeVideo extends Tocador {
@@ -162,7 +178,7 @@ export async function abrirVideo(arquivo: File, sinal: AbortSignal): Promise<Mid
     const duracao = await acharDuracao(video, sinal)
     if (!(duracao > 0)) throw new ErroDeVideo('ilegivel')
     if (duracao > LIMITE_MINUTOS * 60) throw new ErroDeVideo('duracao')
-    const audio = await lerAudio(arquivo)
+    const audio = await lerAudio(arquivo, duracao, sinal)
     sinal.throwIfAborted()
     return midiaDoVideo(arquivo.name, url, video, duracao, audio, fechar)
   } catch (e) {
