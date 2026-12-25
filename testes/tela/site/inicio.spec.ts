@@ -2,12 +2,15 @@ import { expect, test } from '@playwright/test'
 import { ENDERECO } from '../../../src/site.ts'
 import { abrirVideo, conferirLarguras, video } from '../../apoio/tela.ts'
 
-test('a tela inicial avisa que a busca não está ligada antes de escolher o vídeo', async ({
-  page,
-}) => {
+test('a tela inicial cabe em toda largura e não baixa a busca antes do vídeo', async ({ page }) => {
+  const pedidos: string[] = []
+  page.on('request', (r) => pedidos.push(r.url()))
   await page.goto('/')
-  await expect(page.getByText('A busca de sons ainda não está ligada.')).toBeVisible()
+  await expect(page.getByText('O vídeo não sai do seu computador.')).toBeVisible()
+  await expect(page.getByText('ainda não está ligada')).toHaveCount(0)
   await conferirLarguras(page)
+  await page.waitForLoadState('networkidle')
+  expect(pedidos.filter((u) => /qcat|wasm|trabalhador/.test(u))).toEqual([])
 })
 
 test('recarregar funciona em qualquer tela, sem erro nem arquivo que falta', async ({ page }) => {
@@ -41,6 +44,7 @@ test('recarregar funciona em qualquer tela, sem erro nem arquivo que falta', asy
 test('a prévia do link tem endereço absoluto e imagem de 1200 por 630', async ({ page }) => {
   // Sem JavaScript, como os robôs que leem a página.
   const html = await (await page.request.get('/')).text()
+  expect(html, 'os buscadores podem mostrar o site').not.toContain('noindex')
   const og = (nome: string) => html.match(`property="og:${nome}"\\s+content="([^"]+)"`)?.[1]
   expect(og('title')).toBeTruthy()
   expect(og('description')).toBeTruthy()

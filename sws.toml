@@ -14,8 +14,8 @@ compression = false
 
 # Vale para tudo; o Dockerfile acrescenta no fim a regra dos arquivos com hash, que troca o
 # Cache-Control. O resto da política de segurança vai no HTML (vite.config.ts): frame-ancestors só
-# funciona por cabeçalho. O proxy já põe X-Content-Type-Options, Referrer-Policy e
+# funciona por cabeçalho, e os Web Workers seguem só o cabeçalho do próprio arquivo. O proxy já põe X-Content-Type-Options, Referrer-Policy e
 # Strict-Transport-Security.
 [[advanced.headers]]
 source = "**"
-headers = { Cache-Control = "no-cache", Content-Security-Policy = "frame-ancestors 'none'" }
+headers = { Cache-Control = "no-cache", Content-Security-Policy = "frame-ancestors 'none'; connect-src 'self'" }

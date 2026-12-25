@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -10,15 +10,16 @@ import {
   posicao,
   video,
 } from '../../apoio/tela.ts'
+import { LUGARES } from '../../unidade/busca/sintetico.ts'
 
-const FRASE = 'A busca de sons ainda não está ligada.'
+const NADA = 'Nenhum som do catálogo aqui'
 const tocar = { name: 'Tocar', exact: true }
 
 for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
   test(`${arquivo}: abre, mostra a onda, toca, anda, marca e ouve o trecho`, async ({ page }) => {
     await page.goto('/')
     await abrirVideo(page, video(arquivo))
-    await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+    await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
     await expect(page.getByRole('heading', { name: arquivo })).toBeVisible()
     await expect(page.locator('.linhas .vai')).toHaveCount(0)
     await expect(page.locator('.relogio')).toHaveText('0:00,0 / 0:06')
@@ -43,13 +44,12 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
       .toBeCloseTo(3, 1)
 
     await arrastar(page, 1.8, 2.6, 6)
-    await expect(page.getByRole('heading', { name: 'Trecho marcado' })).toBeFocused()
-    await expect(page.getByText(FRASE)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Que som é este?' })).toBeFocused()
+    await expect(page.locator('.cands li')).toHaveCount(5)
     await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
     await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
     await expect(page.getByRole('button', tocar)).toBeVisible()
     expect(await posicao(page)).toBeCloseTo(2.6, 1)
-    await expect(page.locator('.cands li')).toHaveCount(0)
   })
 
 for (const arquivo of [
@@ -61,7 +61,7 @@ for (const arquivo of [
   test(`${arquivo}: a onda mostra o apito aos 4 s, onde o vídeo toca`, async ({ page }) => {
     await page.goto('/')
     await abrirVideo(page, video(arquivo))
-    await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+    await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
     const onda = await lerOnda(page.locator('.onda'))
     const comeco = (onda.findIndex((v) => v > 0.5) / onda.length) * 6
     expect(Math.abs(comeco - 4)).toBeLessThan(0.12)
@@ -70,7 +70,7 @@ for (const arquivo of [
 test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) => {
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
-  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await arrastar(page, 0.5, 3, 6)
   await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -117,12 +117,12 @@ test('um vídeo cancelado não toma o lugar do novo, e só um é lido de cada ve
   expect(await page.evaluate(() => (window as unknown as { juntas: number }).juntas)).toBe(1)
 })
 
-test('com o vídeo da pessoa, nenhum som aparece, nem depois de pedir a inclusão', async ({
+test('nada no catálogo: a tela oferece marcar um trecho e pedir a inclusão', async ({
   page,
 }) => {
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
-  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await conferirLarguras(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.keyboard.press('m')
@@ -131,13 +131,14 @@ test('com o vídeo da pessoa, nenhum som aparece, nem depois de pedir a inclusã
   await page.getByRole('textbox').fill('apito')
   await page.getByRole('button', { name: 'Copiar pedido' }).click()
   await expect(page.locator('.linhas .vai')).toHaveText(['0:00,0 Sem nome, pedido copiado'])
-  await expect(page.getByText(FRASE)).toBeVisible()
   await expect(page.getByRole('button', { name: /^Copiar nome|^Salvar/ })).toHaveCount(0)
 })
 
 test('o vídeo termina, e tocar de novo recomeça', async ({ page }) => {
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
+  // Durante a busca, a agulha mostra até onde ela chegou e não se mexe.
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await page.getByRole('slider', { name: 'Posição no vídeo' }).press('End')
   await page.getByRole('slider', { name: 'Posição no vídeo' }).press('ArrowUp')
   await page.getByRole('button', tocar).click()
@@ -166,7 +167,7 @@ test('trocar de vídeo no meio: vale o último, solto na tela', async ({ page })
 test('um vídeo recusado não perde o que estava aberto', async ({ page }) => {
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
-  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await soltar(page, 'sem-audio.mp4')
   await expect(page.getByRole('alert')).toContainText('Este vídeo não tem áudio')
   await page.getByRole('button', { name: 'Voltar ao vídeo' }).click()
@@ -200,7 +201,7 @@ const RECUSAS: [string, string | { name: string; mimeType: string; buffer: Buffe
     video('audio-desconhecido.mov'),
     'Não dá para ler o som deste vídeo',
   ],
-  ['mais de 10 minutos', video('longo.webm'), 'Este vídeo é longo demais'],
+  ['mais de 5 minutos', video('longo.webm'), 'Este vídeo é longo demais'],
   [
     'formato não aceito',
     { name: 'corte.avi', mimeType: 'video/avi', buffer: Buffer.from('x') },
@@ -219,7 +220,7 @@ for (const [caso, arquivo, titulo] of RECUSAS)
     await expect(page.getByRole('alert')).toContainText(titulo)
     await conferirLarguras(page)
     await abrirVideo(page, video('com-som.mp4'))
-    await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+    await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   })
 
 test('recusa arquivo com mais de 500 MB sem ler', async ({ page }) => {
@@ -237,6 +238,40 @@ test('recusa arquivo com mais de 500 MB sem ler', async ({ page }) => {
   }
 })
 
+test('acha os sons do vídeo no lugar certo, com nome e link, e os parecidos de um trecho', async ({
+  page,
+}) => {
+  // Um catálogo de mentira, com os quatro sons inventados que o vídeo toca.
+  await page.route('**/*.qcat', (rota) =>
+    rota.fulfill({ body: readFileSync('testes/unidade/busca/sintetico.qcat') }),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('sintetico.mp4'))
+  const linhas = page.locator('.linhas .vai')
+  await expect(page.getByText('Busca terminada')).toBeAttached()
+  const achados = (await linhas.allTextContents()).map((texto) => {
+    const [, min, seg, dec, som] = texto.match(/^(\d+):(\d+),(\d)(?: Talvez)? Som ([A-D])$/)!
+    return { em: Number(min) * 60 + Number(seg) + Number(dec) / 10, som }
+  })
+  for (const [i, [em, som]] of LUGARES.entries()) {
+    expect(achados[i]!.som).toBe('ABCD'[som])
+    expect(Math.abs(achados[i]!.em - em)).toBeLessThan(0.2)
+  }
+  await arrastar(page, 12.9, 13.6, 40)
+  await expect(page.locator('.cands .nome').first()).toHaveText('Som C')
+})
+
+test('sem o arquivo do catálogo, a tela explica, e tentar de novo funciona', async ({ page }) => {
+  let falhas = 0
+  await page.route('**/*.qcat', (rota) => (falhas++ ? rota.continue() : rota.abort()))
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('heading', { name: 'Não deu para baixar a lista' })).toBeVisible()
+  await page.getByRole('button', tocar).click()
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+})
+
 test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async ({
   page,
   context,
@@ -251,10 +286,21 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
     pedidos.push(r.url())
   })
   page.on('websocket', (w) => pedidos.push(w.url()))
-  await context.setOffline(true)
 
+  // O primeiro vídeo traz a busca, do próprio site. Daí em diante nem a internet faz falta.
   await abrirVideo(page, video('com-som.mp4'))
-  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+  const nomes = pedidos.map((u) => u.replace(`${new URL(page.url()).origin}/assets/`, ''))
+  expect([...new Set(nomes)].toSorted()).toEqual([
+    expect.stringMatching(/^casar-[\w-]+\.wasm$/),
+    expect.stringMatching(/^catalogo-[\w-]+\.qcat$/),
+    expect.stringMatching(/^trabalhador-[\w-]+\.js$/),
+  ])
+  pedidos.length = 0
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Novo vídeo' }).click()
+  await abrirVideo(page, video('com-som.webm'))
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await page.getByRole('button', tocar).click()
   await arrastar(page, 1.8, 2.6, 6)
   await page.getByRole('button', { name: 'Pedir para incluir' }).click()
@@ -273,17 +319,28 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   // As licenças pedem que os avisos acompanhem o site pronto.
   await context.setOffline(false)
   const licencas = await (await page.request.get('/licencas.txt')).text()
-  for (const parte of ['SIL OPEN FONT LICENSE', 'Mozilla Public License', 'Vanilagy/mediabunny'])
+  for (const parte of [
+    'SIL OPEN FONT LICENSE',
+    'Mozilla Public License',
+    'Vanilagy/mediabunny',
+    'https://soundbible.com',
+  ])
     expect(licencas).toContain(parte)
   await context.setOffline(true)
 
   // E a política do site barra o que algum código futuro tentar.
-  const barrado = await page.evaluate(() =>
+  // Os Web Workers não herdam a da página: a deles vem no cabeçalho.
+  await context.setOffline(false)
+  await context.route('https://exemplo.com/', (rota) =>
+    rota.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
+  const mandar = () =>
     fetch('https://exemplo.com/').then(
       () => 'saiu',
       () => 'barrado',
-    ),
-  )
-  expect(barrado).toBe('barrado')
+    )
+  expect(page.workers().length).toBeGreaterThan(0)
+  expect(await page.evaluate(mandar)).toBe('barrado')
+  for (const w of page.workers()) expect(await w.evaluate(mandar)).toBe('barrado')
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1)
 })

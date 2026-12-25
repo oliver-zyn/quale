@@ -26,6 +26,9 @@ f -f lavfi -i "color=red:s=180x320:r=12:d=3" -f lavfi -i "color=blue:s=180x320:r
 # Áudio que o Chrome não lê.
 f -f lavfi -i "$imagem" -f lavfi -i "$som" "${h264[@]}" -c:a alac -ar 8000 audio-desconhecido.mov
 f -f lavfi -i "testsrc=s=320x180:r=12:d=60" -f lavfi -i "anoisesrc=a=0.02:d=60" "${h264[@]}" -crf 45 -c:a aac -b:a 24k um-minuto.mp4
-f -f lavfi -i "color=s=32x32:r=1:d=601" -f lavfi -i "anullsrc=r=8000:cl=mono" -t 601 "${vp9[@]}" -c:a libopus -b:a 6k -frame_duration 60 longo.webm
+f -f lavfi -i "color=s=32x32:r=1:d=301" -f lavfi -i "anullsrc=r=8000:cl=mono" -t 301 "${vp9[@]}" -c:a libopus -b:a 6k -frame_duration 60 longo.webm
 # MKV, que algumas ferramentas entregam com nome de MP4. O Chrome lê.
 f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${h264[@]}" -c:a aac -b:a 48k -f matroska mkv-com-outro-nome.mp4
+# O áudio inventado dos testes da busca, com os sons do catálogo de mentira.
+node ../unidade/busca/escrever-sintetico.ts | ffmpeg -v error -y -f lavfi -i "color=0x204060:s=64x112:r=5:d=40" \
+  -f f32le -ar 22050 -ac 1 -i - "${h264[@]}" -c:a aac -ar 44100 -b:a 96k sintetico.mp4
