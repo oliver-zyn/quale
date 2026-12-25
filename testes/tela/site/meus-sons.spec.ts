@@ -119,16 +119,32 @@ test('arquivo ruim dá mensagem clara e não mexe na lista', async ({ page }) =>
     expect(await guardado(page), caso).toBe(antes)
   }
   await conferirLarguras(page)
+  await abrirLista(page, lista(Array.from({ length: 5000 }, (_, i) => som(i + 100))))
+  await expect(page.getByRole('alert')).toContainText('a lista passaria de 5000 sons')
+  expect(await guardado(page)).toBe(antes)
   await expect(page.locator(itens)).toHaveCount(1)
 })
 
-test('tirar pelo teclado leva a "Desfazer"', async ({ page }) => {
+test('tirar pelo teclado leva a "Desfazer", que espera a pessoa e fecha com Esc', async ({
+  page,
+}) => {
+  await page.clock.install()
   await salvarTres(page)
   await page.getByRole('button', { name: 'Salvar FAAAH' }).press('Enter')
   await expect(page.locator(itens)).toHaveCount(2)
-  await expect(page.getByRole('button', { name: 'Desfazer' })).toBeFocused()
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+  await expect(desfazer).toBeFocused()
+  await page.clock.fastForward(10_000)
+  await expect(desfazer).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator(itens)).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Salvar FAAAH' }).press('Enter')
+  await expect(desfazer).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(desfazer).toHaveCount(0)
+  await expect(page.locator('main')).toBeFocused()
+  await expect(page.locator(itens)).toHaveCount(2)
 })
 
 test('o que outra aba salva aparece nesta', async ({ page, context }) => {
@@ -155,7 +171,9 @@ test('sem espaço para a miniatura, o som fica e a tela avisa', async ({ page })
   await expect(page.locator(itens)).toHaveCount(1)
 })
 
-test('se o navegador recusar guardar, a tela avisa', async ({ page }) => {
+test('se o navegador recusar guardar, a tela avisa, e a miniatura vai na lista baixada', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
       throw new DOMException('cheio', 'QuotaExceededError')
@@ -165,5 +183,10 @@ test('se o navegador recusar guardar, a tela avisa', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
   await expect(page.locator('.aviso')).toContainText('O navegador não deixou guardar')
   await meusSons(page)
-  await expect(page.locator(itens)).toHaveCount(1)
+  await expect(page.locator('.grupo img')).toHaveCount(1)
+  await expect(page.locator('.aviso')).toContainText('O navegador não deixou guardar')
+  const baixado = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Baixar a lista' }).click()
+  const conteudo = readFileSync(await (await baixado).path(), 'utf8')
+  expect(conteudo).toContain('data:image/jpeg')
 })

@@ -6,8 +6,16 @@ const linhas = '.linhas .vai'
 
 test('os sons surgem durante a busca, e cancelar volta ao início', async ({ page }) => {
   await page.goto('/')
+  // O relógio só anda quando o teste manda: numa máquina lenta, a busca acabaria antes da conferência.
+  await page.evaluate(() => {
+    let agora = performance.now()
+    performance.now = () => agora
+    Object.assign(window, { passar: (ms: number) => (agora += ms) })
+  })
   await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
   await expect(page.getByRole('progressbar')).toBeVisible()
+  await expect(page.locator(linhas)).toHaveCount(0)
+  await page.evaluate(() => (window as unknown as { passar(ms: number): void }).passar(2500))
   await expect(page.locator(linhas).first()).toBeVisible()
   await expect(page.getByRole('progressbar')).toBeVisible()
   await conferirLarguras(page)
@@ -108,6 +116,10 @@ test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita',
   await expect(page.locator(linhas)).toHaveCount(10)
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.locator(linhas)).toHaveCount(11)
+
+  await page.getByRole('button', { name: 'Apagar marca' }).press('Enter')
+  await expect(page.locator(linhas)).toHaveCount(10)
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toBeFocused()
 })
 
 test('se o navegador não deixar copiar, a tela diz e mostra o texto', async ({ page }) => {

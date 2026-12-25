@@ -52,7 +52,12 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await expect(page.locator('.cands li')).toHaveCount(0)
   })
 
-for (const arquivo of ['som-atrasado.mp4', 'som-atrasado.webm', 'canal-direito.mp4'])
+for (const arquivo of [
+  'som-atrasado.mp4',
+  'som-atrasado.webm',
+  'mkv-com-outro-nome.mp4',
+  'canal-direito.mp4',
+])
   test(`${arquivo}: a onda mostra o apito aos 4 s, onde o vídeo toca`, async ({ page }) => {
     await page.goto('/')
     await abrirVideo(page, video(arquivo))
@@ -75,17 +80,21 @@ test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
 })
 
-test('um vídeo que termina de ler depois do cancelamento não toma o lugar do novo', async ({
+test('um vídeo cancelado não toma o lugar do novo, e só um é lido de cada vez', async ({
   page,
 }) => {
   await page.addInitScript(() => {
     const ler = OfflineAudioContext.prototype.decodeAudioData
-    const w = window as unknown as { leituras: number }
+    const w = window as unknown as { leituras: number; juntas: number }
     w.leituras = 0
+    w.juntas = 0
+    let agora = 0
     OfflineAudioContext.prototype.decodeAudioData = async function (dados) {
       const primeira = ++w.leituras === 1
+      w.juntas = Math.max(w.juntas, ++agora)
       const lido = await ler.call(this, dados)
       if (primeira) await new Promise((r) => setTimeout(r, 1500))
+      agora--
       return lido
     }
   })
@@ -105,6 +114,7 @@ test('um vídeo que termina de ler depois do cancelamento não toma o lugar do n
   const titulos = await page.evaluate(() => (window as unknown as { titulos: string[] }).titulos)
   expect(titulos).toContain('com-som.webm')
   expect(titulos).not.toContain('com-som.mp4')
+  expect(await page.evaluate(() => (window as unknown as { juntas: number }).juntas)).toBe(1)
 })
 
 test('com o vídeo da pessoa, nenhum som aparece, nem depois de pedir a inclusão', async ({
@@ -151,6 +161,16 @@ test('trocar de vídeo no meio: vale o último, solto na tela', async ({ page })
   await soltar(page, 'com-som.mp4')
   await expect(page.getByRole('heading', { name: 'com-som.mp4' })).toBeVisible()
   await expect(page.getByRole('button', tocar)).toBeVisible()
+})
+
+test('um vídeo recusado não perde o que estava aberto', async ({ page }) => {
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await soltar(page, 'sem-audio.mp4')
+  await expect(page.getByRole('alert')).toContainText('Este vídeo não tem áudio')
+  await page.getByRole('button', { name: 'Voltar ao vídeo' }).click()
+  await expect(page.getByRole('heading', { name: 'com-som.mp4' })).toBeVisible()
 })
 
 /** Solta na página um vídeo de verdade, como quem arrasta da pasta. */
@@ -246,6 +266,13 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   await page.getByRole('button', { name: 'Baixar a lista' }).click()
   await (await baixado).path()
   expect(pedidos).toEqual([])
+
+  // As licenças pedem que os avisos acompanhem o site pronto.
+  await context.setOffline(false)
+  const licencas = await (await page.request.get('/licencas.txt')).text()
+  for (const parte of ['SIL OPEN FONT LICENSE', 'Mozilla Public License', 'Vanilagy/mediabunny'])
+    expect(licencas).toContain(parte)
+  await context.setOffline(true)
 
   // E a política do site barra o que algum código futuro tentar.
   const barrado = await page.evaluate(() =>
