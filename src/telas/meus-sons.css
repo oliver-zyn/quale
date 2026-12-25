@@ -83,7 +83,7 @@
 }
 @media (max-width: 760px) {
   .salvos {
-    padding-bottom: calc(var(--alt-painel) + var(--alt-aviso) + var(--esp-3));
+    padding-bottom: calc(var(--alt-painel) + var(--lugar-do-aviso) + var(--esp-3));
   }
   .procura {
     flex-basis: 100%;

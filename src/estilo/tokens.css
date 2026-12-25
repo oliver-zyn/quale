@@ -6,7 +6,7 @@
   --cor-controle: #4a433e;
   --cor-controle-forte: #5a524c;
   --cor-contorno: #958b82;
-  --cor-onda: #7d736a;
+  --cor-onda: #887e75;
   --cor-texto: #fff6e6;
   --cor-texto-2: #c9bfb2;
   --cor-destaque: #fff1d6;
@@ -76,10 +76,10 @@
   --alt-principal: 84px;
   --alt-painel-minima: 112px;
   --alt-trilha: 64px;
-  --alt-aviso: 84px;
   --alt-candidato: 60px;
   --larg-video: 560px;
-  --larg-video-minima: 230px;
+  /* Os controles cabem numa linha só. Um vídeo mais estreito do que isto fica com sobra dos lados. */
+  --larg-video-minima: 340px;
   --vao-video: 32px;
   /* O que fica embaixo do vídeo na janela. */
   --resto-do-video: 76px;
@@ -112,9 +112,12 @@
   --alt-mini: 64px;
   --larg-video-pequeno: 92px;
   --alt-video-pequeno: 164px;
-  /* No celular, o que fica preso no topo e embaixo. A tela escreve a altura do painel aqui. */
+  /* No celular, o que fica preso no topo e embaixo. A tela escreve aqui a altura do painel e a do
+     aviso, que tem lugar guardado para a página não pular quando ele aparece. */
   --alt-preso: 200px;
   --alt-painel: 0px;
+  --alt-aviso: 0px;
+  --lugar-do-aviso: max(84px, calc(var(--alt-aviso) + var(--esp-4)));
 
   --rapido: 0.09s;
   --surge: 0.18s;
@@ -133,6 +136,7 @@
     --alt-topo: 80px;
     --alt-painel-minima: 156px;
     --alt-trilha: 90px;
+    --larg-video-minima: 400px;
     --larg-escolha: 440px;
     --larg-campo: 460px;
     --larg-bloco: 230px;
@@ -155,6 +159,7 @@
     --vao-video: 20px;
     --alt-painel-minima: 144px;
     --resto-do-video: 124px;
+    --larg-video-minima: 230px;
     --larg-escolha: 280px;
   }
 }
@@ -189,6 +194,7 @@
 @media (min-width: 761px) and (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
   :root {
     --resto-do-video: 124px;
+    --larg-video-minima: 230px;
   }
 }
 @media (pointer: coarse), (max-width: 760px) {

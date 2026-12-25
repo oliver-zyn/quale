@@ -380,7 +380,7 @@ main {
 @media (max-width: 760px) {
   /* O que fica preso em cima e embaixo não pode tapar o botão que recebe o foco. */
   html {
-    scroll-padding: var(--alt-preso) 0 calc(var(--alt-painel) + var(--esp-4));
+    scroll-padding: var(--alt-preso) 0 calc(var(--alt-painel) + var(--alt-aviso) + var(--esp-4));
   }
   .painel-do-som {
     position: fixed;

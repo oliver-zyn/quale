@@ -296,7 +296,7 @@
     display: block;
     height: auto;
     /* O último botão rola até sair de trás do painel e do aviso. */
-    padding-bottom: calc(var(--alt-painel) + var(--alt-aviso) + var(--esp-3));
+    padding-bottom: calc(var(--alt-painel) + var(--lugar-do-aviso) + var(--esp-3));
   }
   .aparelho {
     position: sticky;
