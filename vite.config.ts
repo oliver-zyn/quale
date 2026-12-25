@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import { DESCRICAO, NOME } from './src/site.ts'
+import { DESCRICAO, ENDERECO, NOME } from './src/site.ts'
 
 // Sem connect-src: nem por engano o site consegue mandar algo para fora. blob: é o vídeo aberto;
 // data: são as miniaturas. Quando a busca precisar ler o catálogo, basta connect-src 'self'.
@@ -18,10 +18,13 @@ const POLITICA = [
   "form-action 'none'",
 ].join('; ')
 
-const nomeDoSite: Plugin = {
-  name: 'nome-do-site',
+const dadosDoSite: Plugin = {
+  name: 'dados-do-site',
   transformIndexHtml: (html) =>
-    html.replaceAll('%NOME%', NOME).replaceAll('%DESCRICAO%', DESCRICAO),
+    html
+      .replaceAll('%NOME%', NOME)
+      .replaceAll('%DESCRICAO%', DESCRICAO)
+      .replaceAll('%ENDERECO%', ENDERECO),
 }
 
 // Só no site pronto: o servidor de desenvolvimento precisa de WebSocket e de estilo embutido.
@@ -61,7 +64,7 @@ const licencas: Plugin = {
 }
 
 export default defineConfig({
-  plugins: [react(), nomeDoSite, politica, licencas],
+  plugins: [react(), dadosDoSite, politica, licencas],
   build: {
     // Fonte embutida viraria data:, que a política recusa.
     assetsInlineLimit: 0,
