@@ -213,6 +213,42 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
   await expect(falta).toHaveCount(0)
 })
 
+test('desfazer durante a busca não duplica nem deixa o som como decidido', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAchar([som('Apito', 2, 'talvez')])
+      await esperar('seguir')
+      aoAchar([som('Apito', 2, 'talvez'), som('Sino', 4, 'talvez')])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  const chamar = (nome: string) =>
+    page.evaluate((n) => (window as unknown as Record<string, () => void>)[n]!(), nome)
+  const linhas = page.locator('.linhas .vai')
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+
+  await page.getByRole('button', { name: 'É este: Apito' }).click()
+  await desfazer.click()
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito'])
+
+  // A busca avisa entre a escolha e o "Desfazer": o que ela achou no lugar da marca volta.
+  await arrastar(page, 3.9, 4.6, 6)
+  await page.getByRole('button', { name: 'É este: Parecido 0' }).click()
+  await chamar('seguir')
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:03,9 Parecido 0'])
+  await desfazer.click()
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:04,0 Talvez Sino'])
+
+  await page.getByRole('button', { name: 'É este: Apito' }).click()
+  await desfazer.click()
+  await chamar('acabar')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:04,0 Talvez Sino'])
+})
+
 for (const [saida, sair] of [
   ['voltar do navegador', (page: Page) => page.goBack()],
   ['cancelar', (page: Page) => page.getByRole('button', { name: 'Cancelar' }).click()],
