@@ -10,7 +10,91 @@ test('a tela inicial cabe em toda largura e não baixa a busca antes do vídeo',
   await expect(page.getByText('ainda não está ligada')).toHaveCount(0)
   await conferirLarguras(page)
   await page.waitForLoadState('networkidle')
-  expect(pedidos.filter((u) => /qcat|wasm|trabalhador/.test(u))).toEqual([])
+  expect(pedidos.filter((u) => /qcat|wasm|trabalhador|tons/.test(u))).toEqual([])
+})
+
+test('os botões da abertura tocam sons gerados na hora, sem pedir nada', async ({ page }) => {
+  // Conta quem liga som, e não o que ele toca: cada som é uma receita diferente.
+  await page.addInitScript(() => {
+    const w = window as unknown as { ligados: number }
+    w.ligados = 0
+    const ligar = AudioScheduledSourceNode.prototype.start
+    for (const no of [OscillatorNode, AudioBufferSourceNode])
+      no.prototype.start = function (...args: []) {
+        w.ligados++
+        return ligar.apply(this, args)
+      }
+  })
+  const ligados = () => page.evaluate(() => (window as unknown as { ligados: number }).ligados)
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  const pedidos: string[] = []
+  // O Chrome pode pedir o ícone do site a qualquer hora.
+  page.on('request', (r) => r.url().endsWith('/icone.svg') || pedidos.push(r.url()))
+  await expect(page.getByRole('heading', { name: 'Sons de exemplo' })).toBeVisible()
+  const botoes = page.getByRole('button', { name: /^Tocar o exemplo / })
+  await expect(botoes).toHaveCount(10)
+  for (const botao of await botoes.all()) {
+    const antes = await ligados()
+    await botao.click()
+    expect(await ligados(), 'tocou').toBeGreaterThan(antes)
+  }
+  await expect(page.locator('.demonstracao .atual')).toHaveCount(1)
+  await expect(page.locator('.demonstracao .atual')).toHaveCount(0)
+  await botoes.first().press('ArrowRight')
+  await expect(botoes.nth(1)).toBeFocused()
+  expect(pedidos).toEqual([])
+})
+
+test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, nenhum', async ({
+  page,
+}) => {
+  await page.clock.install()
+  // Conta os passos marcados: depois do último botão, não pode sobrar nenhum.
+  await page.addInitScript(() => {
+    const w = window as unknown as { passos: number }
+    w.passos = 0
+    const marcar = window.setTimeout
+    window.setTimeout = ((fazer: TimerHandler, espera?: number, ...resto: unknown[]) => {
+      if (espera === 420) w.passos++
+      return marcar(fazer, espera, ...resto)
+    }) as typeof window.setTimeout
+  })
+  const passos = () => page.evaluate(() => (window as unknown as { passos: number }).passos)
+  await page.goto('/')
+  const aceso = page.locator('.demonstracao .atual')
+  const nomes = await page.locator('.demonstracao .nome').allTextContents()
+  await expect(aceso).toHaveCount(0)
+  for (const nome of nomes) {
+    await page.clock.runFor(420)
+    await expect(aceso).toHaveText(nome)
+  }
+  await page.clock.runFor(420)
+  await expect(aceso).toHaveCount(0)
+  const dados = await passos()
+  expect(dados).toBeGreaterThanOrEqual(nomes.length)
+  await page.clock.runFor(4200)
+  await expect(aceso).toHaveCount(0)
+  expect(await passos(), 'o passeio acabou').toBe(dados)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await expect(page.locator('.demonstracao')).toBeVisible()
+  await page.clock.runFor(420)
+  await expect(aceso).toHaveCount(0)
+})
+
+test('no celular, a frase fala do celular, e não há onde soltar', async ({ browser }) => {
+  const contexto = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await contexto.newPage()
+  await page.goto('/')
+  await expect(page.getByText('O vídeo não sai do seu celular.')).toBeVisible()
+  await expect(page.getByText('Solte o vídeo aqui')).toHaveCount(0)
+  await contexto.close()
 })
 
 test('recarregar funciona em qualquer tela, sem erro nem arquivo que falta', async ({ page }) => {

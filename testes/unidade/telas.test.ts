@@ -2,10 +2,21 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { SomAchado } from '../../src/busca/contrato.ts'
-import { barras, volumes } from '../../src/midia/onda.ts'
-import { espalhar } from '../../src/telas/posicoes.ts'
+import { MESA_DE_EXEMPLO } from '../../src/exemplo/mesa.ts'
+import { ROTEIRO } from '../../src/exemplo/roteiro.ts'
+import { barras, donos, volumes } from '../../src/midia/onda.ts'
 import type { SomNaTela } from '../../src/telas/sons.ts'
-import { ajustarTrecho, atualizar, destrocar, doAchado } from '../../src/telas/sons.ts'
+import {
+  ajustarTrecho,
+  atualizar,
+  destrocar,
+  doAchado,
+  janelaDoTrecho,
+  paraOuvir,
+  somDaVez,
+  vizinho,
+} from '../../src/telas/sons.ts'
+import { lerTons, resumo } from '../../src/tons/tons.ts'
 import { textoDoPedido } from '../../src/util/pedido.ts'
 import { simples, tempo, tempoCurto } from '../../src/util/texto.ts'
 
@@ -37,18 +48,23 @@ test('mais barras do que medidas não deixa buracos', () => {
   expect(Math.min(...b)).toBe(1)
 })
 
-test('linhas não se cobrem, ficam em ordem e dentro do espaço', () => {
-  const centros = [10, 12, 14, 200, 201, 595, 599]
-  const topos = espalhar(
-    centros,
-    centros.map(() => 50),
-    600,
-  )
-  topos.forEach((y, i) => {
-    expect(y).toBeGreaterThanOrEqual(i ? topos[i - 1]! + 50 - 1e-6 : 0)
-    expect(y + 50).toBeLessThanOrEqual(600 + 1e-6)
-  })
-  expect(espalhar([100, 300], [50, 50], 600)).toEqual([75, 275])
+test('de perto, a onda mostra só aquela parte do vídeo, com a mesma altura', () => {
+  const inteiro = new Float32Array(1000).fill(0.1)
+  inteiro.fill(0.4, 500, 600)
+  inteiro.fill(0.2, 700, 800)
+  const perto = [...barras(inteiro, 2, 4, 6.5)].map((v) => +v.toFixed(2))
+  expect(perto).toEqual([0.25, 0.5, 0.5, 0.25])
+})
+
+test('cada som pinta o pedaço dele na onda, e o último que começou fica por cima', () => {
+  const sons = [
+    { instante: 1, dura: 3 },
+    { instante: 2, dura: 0.01 },
+    { instante: 9, dura: 5 },
+  ]
+  expect([...donos(sons, { ini: 0, fim: 10 }, 10)]).toEqual([-1, 0, 1, 0, -1, -1, -1, -1, -1, 2])
+  // De perto, só entra o que cai na janela.
+  expect([...donos(sons, { ini: 3, fim: 5 }, 4)]).toEqual([0, 0, -1, -1])
 })
 
 test('o trecho fica dentro do vídeo, em ordem e com pelo menos 0,3 s', () => {
@@ -57,6 +73,58 @@ test('o trecho fica dentro do vídeo, em ordem e com pelo menos 0,3 s', () => {
   const fim = ajustarTrecho(10, 10.8, 10)
   expect(fim.fim).toBe(10)
   expect(fim.ini).toBeCloseTo(9.7)
+})
+
+const naLista = (id: string, instante: number, dura?: number): SomNaTela => ({
+  id,
+  instante,
+  dura,
+  estado: 'certo',
+  nome: id,
+  pagina: `https://a.b/${id}`,
+})
+
+test('apertar um som toca o pedaço dele, e ao menos o que dá para reconhecer', () => {
+  expect(paraOuvir(naLista('a', 2, 3), 10)).toEqual({ ini: 2, fim: 5.3 })
+  expect(paraOuvir(naLista('a', 2, 0.1), 10).fim).toBeCloseTo(3.2)
+  // Perto do fim do vídeo, ainda toca alguma coisa.
+  expect(paraOuvir(naLista('a', 10, 2), 10)).toEqual({ ini: 9.7, fim: 10 })
+  const marca: SomNaTela = { id: 's', instante: 4, estado: 'semnome', trecho: { ini: 4, fim: 6 } }
+  expect(paraOuvir(marca, 10)).toEqual({ ini: 4, fim: 6.3 })
+})
+
+test('a vez é do som escolhido ou do último que começou; ao sair um, passa ao do lado', () => {
+  const sons = [naLista('a', 1), naLista('b', 3), naLista('c', 5)]
+  expect(somDaVez(sons, 'c', 0)?.id).toBe('c')
+  expect([0, 1, 4.9, 9].map((t) => somDaVez(sons, null, t)?.id)).toEqual(['a', 'a', 'b', 'c'])
+  expect(somDaVez([], null, 0)).toBeUndefined()
+  expect([vizinho(sons, 'a'), vizinho(sons, 'c'), vizinho([sons[0]!], 'a')]).toEqual([
+    'b',
+    'b',
+    null,
+  ])
+})
+
+test('a onda chega perto do trecho e só muda de lugar quando ele encosta na borda', () => {
+  const janela = janelaDoTrecho({ ini: 20, fim: 21 }, 60)
+  expect(janela).toEqual({ ini: 18, fim: 23 })
+  expect(janelaDoTrecho({ ini: 18.5, fim: 21 }, 60, janela)).toBe(janela)
+  expect(janelaDoTrecho({ ini: 18.1, fim: 21 }, 60, janela).ini).toBeLessThan(18)
+  expect(janelaDoTrecho({ ini: 0, fim: 0.5 }, 60)).toEqual({ ini: 0, fim: 5 })
+  expect(janelaDoTrecho({ ini: 1, fim: 2 }, 3)).toEqual({ ini: 0, fim: 3 })
+})
+
+test('os sons da abertura têm o tom medido do som de verdade', () => {
+  const bytes = readFileSync('src/tons/tons.bin')
+  const tons = lerTons(new Uint8Array(bytes).buffer)
+  const doExemplo = [
+    ...ROTEIRO.eventos.flatMap((e) => e.som ?? []),
+    ...Object.values(ROTEIRO.parecidos).flat(),
+  ]
+  for (const { nome, tom } of MESA_DE_EXEMPLO) {
+    const { pagina } = doExemplo.find((s) => s.nome === nome)!
+    expect(tons.get(resumo(pagina)), nome).toBe(tom)
+  }
 })
 
 test('som da busca sem link https não entra na tela', () => {

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { avisar, dizer } from '../util/avisos.ts'
 import { copiar } from '../util/copiar.ts'
 import type { NomeDoIcone } from './Icone.tsx'
@@ -37,31 +37,32 @@ export const AbrirPagina = ({ nome, pagina }: { nome: string; pagina: string }) 
 )
 
 export const OuvirNaPagina = ({ nome, pagina }: { nome: string; pagina: string }) => (
-  <a className="bt" href={pagina} {...NOVA_ABA} aria-label={`Ouvir na página: ${nome} (outra aba)`}>
+  <a className="bt puro" href={pagina} {...NOVA_ABA} aria-label={`Ouvir na página: ${nome} (outra aba)`}>
     Ouvir na página
   </a>
 )
 
-export function CopiarNome({ nome }: { nome: string }) {
-  const [vez, setVez] = useState(0)
+/** O que faz de um botão o de copiar aquele nome. */
+export function useCopiarNome() {
+  const [copiado, setCopiado] = useState<{ nome: string } | null>(null)
   useEffect(() => {
-    if (!vez) return
-    const relogio = setTimeout(() => setVez(0), 1800)
+    if (!copiado) return
+    const relogio = setTimeout(() => setCopiado(null), 1800)
     return () => clearTimeout(relogio)
-  }, [vez])
-  const aoClicar = async () => {
+  }, [copiado])
+  const aoCopiar = useCallback(async (nome: string) => {
     if (!(await copiar(nome))) {
       avisar('Não deu para copiar. Selecione o nome e use Ctrl+C')
       return
     }
-    setVez((v) => v + 1)
+    setCopiado({ nome })
     dizer(`Nome copiado: ${nome}`)
-  }
-  return (
-    <Botao className="principal" aria-label={`Copiar nome: ${nome}`} onClick={aoClicar}>
-      {vez ? 'Copiado' : 'Copiar nome'}
-    </Botao>
-  )
+  }, [])
+  return (nome: string) => ({
+    'aria-label': `Copiar nome: ${nome}`,
+    onClick: () => void aoCopiar(nome),
+    children: copiado?.nome === nome ? 'Copiado' : 'Copiar nome',
+  })
 }
 
 interface PropsDoSalvar {

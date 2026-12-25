@@ -18,8 +18,8 @@ export function buscaDeExemplo(roteiro: Roteiro): Busca {
           aoAndar(fracao)
           const antes = achados.length
           while (faltam[0] && (faltam[0].t + 0.3 <= fracao * duracao || fracao === 1)) {
-            const { t, som, certeza } = faltam.shift()!
-            achados.push({ ...som!, id: `${t}`, instante: t, certeza: certeza ?? 'certo' })
+            const { t, dur, som, certeza } = faltam.shift()!
+            achados.push({ ...som!, id: `${t}`, instante: t, dura: dur, certeza: certeza ?? 'certo' })
           }
           if (achados.length > antes) aoAchar([...achados])
           if (fracao === 1) resolver()

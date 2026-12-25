@@ -9,7 +9,6 @@ import { avisar, focarDesfazer } from '../util/avisos.ts'
 import { copiar } from '../util/copiar.ts'
 import { textoDoPedido } from '../util/pedido.ts'
 import { tempo } from '../util/texto.ts'
-import { telaPequena } from './medidas.ts'
 import type { TrechoMarcado } from './useSessao.ts'
 
 type Candidatos = SomDoCatalogo[] | 'comparando' | 'falhou'
@@ -58,7 +57,7 @@ interface Props {
   aoTirar: (() => void) | undefined
 }
 
-/** A pergunta sobre o trecho marcado. Fica no lugar da lista de nomes. */
+/** A pergunta sobre o trecho marcado. Fica no lugar da mesa. */
 export function PainelDoTrecho(props: Props) {
   const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir, aoTirar } =
     props
@@ -71,11 +70,7 @@ export function PainelDoTrecho(props: Props) {
 
   useEffect(() => {
     titulo.current!.focus({ preventScroll: true })
-    // Só no quadro seguinte o painel já está na altura do trecho.
-    const quadro = requestAnimationFrame(() =>
-      secao.current?.scrollIntoView({ block: telaPequena() ? 'start' : 'nearest' }),
-    )
-    return () => cancelAnimationFrame(quadro)
+    secao.current!.scrollIntoView({ block: 'start' })
   }, [])
 
   const pergunta = pedindo
@@ -90,7 +85,7 @@ export function PainelDoTrecho(props: Props) {
   return (
     <section ref={secao} className="painel" aria-label="Trecho marcado">
       <header>
-        <h2 ref={titulo} className="nome" tabIndex={-1}>
+        <h2 ref={titulo} className="nome titulo" tabIndex={-1}>
           {pergunta}
         </h2>
         <BotaoIcone
@@ -101,7 +96,7 @@ export function PainelDoTrecho(props: Props) {
       </header>
       <p className="faixa">
         <Botao
-          className={ouvirPrimeiro ? 'cheio' : 'puro'}
+          className={ouvirPrimeiro ? 'cheio' : undefined}
           onClick={() => midia.tocador.tocarTrecho(trecho)}
         >
           Ouvir o trecho
@@ -136,7 +131,6 @@ export function PainelDoTrecho(props: Props) {
                   <div className="acoes">
                     <OuvirNaPagina {...som} />
                     <Botao
-                      className="principal"
                       aria-label={`É este: ${som.nome}`}
                       onClick={() => aoEscolher(som)}
                     >
@@ -149,17 +143,15 @@ export function PainelDoTrecho(props: Props) {
           )}
           <p className="fim">
             {lista.length > 0 && 'Nenhum destes?'}
-            <Botao className={nada ? 'cheio' : 'principal'} onClick={() => setPedindo(true)}>
+            <Botao className={nada ? 'cheio' : undefined} onClick={() => setPedindo(true)}>
               Pedir para incluir
             </Botao>
-          </p>
-          {aoTirar && (
-            <p>
+            {aoTirar && (
               <Botao className="puro" onClick={aoTirar}>
                 Tirar da lista
               </Botao>
-            </p>
-          )}
+            )}
+          </p>
         </>
       )}
     </section>

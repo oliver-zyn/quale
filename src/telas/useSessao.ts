@@ -11,12 +11,25 @@ import { avisar, dizer } from '../util/avisos.ts'
 import { irPara } from '../util/rota.ts'
 import { plural } from '../util/texto.ts'
 import type { SomNaTela } from './sons.ts'
-import { ajustarTrecho, atualizar, destrocar, novoId, porInstante } from './sons.ts'
+import {
+  ajustarTrecho,
+  atualizar,
+  destrocar,
+  janelaDoTrecho,
+  novoId,
+  paraOuvir,
+  porInstante,
+  vizinho,
+} from './sons.ts'
 
 export interface TrechoMarcado extends Trecho {
   id: string
   /** O trecho como ficou quando a pessoa soltou o mouse. Até lá, a lista de nomes continua na tela. */
   solto: Trecho | null
+  /** A parte do vídeo que a onda mostra. Muda ao soltar, nunca debaixo do dedo. */
+  janela?: Trecho
+  /** A pessoa está arrastando outro trecho por cima deste, que fica na tela até ela soltar. */
+  refazendo?: true
   /** O som que ela disse que não era aquele. */
   de?: string
 }
@@ -29,6 +42,8 @@ export interface VideoAberto {
   /** Por que a busca não chegou ao fim: não deu para baixar, ou parou no meio. */
   falha: 'baixar' | 'parou' | null
   sons: SomNaTela[]
+  /** O id do som que a pessoa escolheu. Com null, a vez é do que está tocando. */
+  escolhido: string | null
   trecho: TrechoMarcado | null
 }
 
@@ -37,6 +52,8 @@ export const presa = ({ midia, andamento }: VideoAberto) => andamento != null &&
 
 /** Leva o foco ao que voltou: o id do som, ou nada se ele não existia antes. */
 type AoVoltar = (id: string | undefined) => void
+
+const nomeEPagina = ({ nome, pagina }: SomDoCatalogo) => ({ nome, pagina })
 
 export interface Recusa {
   arquivo: string
@@ -100,7 +117,12 @@ export function useSessao(buscaDosVideos: Busca | null) {
     }
     if (sinal.aborted) return
     if (midia.acompanhar) midia.tocador.ir(0)
-    mudar(() => ({ andamento: null, falha }))
+    // O resultado abre com o primeiro som escolhido, a não ser que a pessoa já tenha escolhido outro.
+    mudar(({ sons, escolhido }) => ({
+      andamento: null,
+      falha,
+      escolhido: (sons.find((s) => s.id === escolhido) ?? sons[0])?.id ?? null,
+    }))
     const n = agora.current?.sons.length ?? 0
     if (falha && n) avisar('A busca parou antes do fim. Abra o vídeo de novo para repetir')
     else if (falha) dizer('A busca não terminou')
@@ -132,7 +154,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
       if (sinal.aborted) return midia.fechar()
       if (agora.current?.midia.tocador.mudo) midia.tocador.porMudo(true)
       const andamento = busca ? 0 : null
-      trocar({ midia, busca, andamento, falha: null, sons: [], trecho: null })
+      trocar({ midia, busca, andamento, falha: null, sons: [], escolhido: null, trecho: null })
       setAbrindo(null)
       await procurar()
     },
@@ -160,6 +182,32 @@ export function useSessao(buscaDosVideos: Busca | null) {
     irPara('inicio', true)
   }, [interromper])
 
+  const largar = useCallback(() => {
+    if (agora.current?.escolhido != null) mudar(() => ({ escolhido: null }))
+  }, [mudar])
+  /** Toca só aquele som e para. Durante a busca, só escolhe. */
+  const tocarSom = useCallback(
+    (som: SomNaTela) => {
+      mudar(() => ({ escolhido: som.id }))
+      const { midia, andamento } = agora.current!
+      if (andamento == null) midia.tocador.tocarTrecho(paraOuvir(som, midia.tocador.duracao))
+    },
+    [mudar],
+  )
+  /** O botão de tocar do vídeo: toca tudo, e a vez passa de som em som. */
+  const alternar = useCallback(() => {
+    const { tocador } = agora.current!.midia
+    if (!tocador.tocando) largar()
+    tocador.alternar()
+  }, [largar])
+  const irParaInstante = useCallback(
+    (t: number) => {
+      largar()
+      agora.current?.midia.tocador.ir(t)
+    },
+    [largar],
+  )
+
   /** Marca ou ajusta o trecho enquanto a pessoa arrasta. */
   const moverTrecho = useCallback(
     (a: number, b: number) =>
@@ -172,9 +220,22 @@ export function useSessao(buscaDosVideos: Busca | null) {
     [mudar],
   )
   const soltarTrecho = useCallback(
-    () => mudar(({ trecho: t }) => ({ trecho: t && { ...t, solto: { ini: t.ini, fim: t.fim } } })),
+    () =>
+      mudar(({ midia, trecho: t }) => {
+        if (!t) return {}
+        const solto = { ini: t.ini, fim: t.fim }
+        const janela = janelaDoTrecho(solto, midia.tocador.duracao, t.janela)
+        // Outro trecho começa do zero: não é mais a troca de um som da lista.
+        if (t.refazendo) return { trecho: { id: novoId(), ...solto, solto, janela } }
+        return { trecho: { ...t, solto, janela } }
+      }),
     [mudar],
   )
+  /** A pessoa começou a arrastar outro trecho na onda, que não muda de lugar debaixo do mouse. */
+  const recomecarTrecho = useCallback(() => {
+    agora.current?.midia.tocador.pausar()
+    mudar(({ trecho }) => ({ trecho: trecho && { ...trecho, refazendo: true } }))
+  }, [mudar])
   const marcar = useCallback(
     (ini: number, fim: number, de?: string) => {
       agora.current?.midia.tocador.pausar()
@@ -196,19 +257,26 @@ export function useSessao(buscaDosVideos: Busca | null) {
     mudar(() => ({ trecho: null }))
   }, [mudar])
 
-  /** Põe `depois` no lugar de `antes`; sem um deles, só entra ou só sai. Devolve o "Desfazer". */
+  /**
+   * Põe `depois` no lugar de `antes`; sem um deles, só entra ou só sai. O que entra fica escolhido.
+   * Devolve o "Desfazer".
+   */
   const trocarSom = useCallback(
     (antes: SomNaTela | undefined, depois: SomNaTela | null, aoVoltar: AoVoltar) => {
-      const { midia } = agora.current!
+      const { midia, escolhido } = agora.current!
       const achados = daBusca.current
       const { id } = (depois ?? antes)!
-      mudar(({ sons }) => ({
+      mudar(({ sons, andamento }) => ({
         sons: porInstante([...sons.filter((s) => s.id !== id), ...(depois ? [depois] : [])]),
+        escolhido: depois ? id : andamento == null ? vizinho(sons, id) : null,
       }))
       return () => {
         if (agora.current?.midia !== midia) return
         const novos = daBusca.current === achados ? undefined : daBusca.current
-        mudar(({ sons }) => ({ sons: destrocar(sons, id, antes, novos) }))
+        mudar(({ sons }) => ({
+          sons: destrocar(sons, id, antes, novos),
+          escolhido: antes?.id ?? escolhido,
+        }))
         aoVoltar(antes?.id)
       }
     },
@@ -226,8 +294,9 @@ export function useSessao(buscaDosVideos: Busca | null) {
       const { de, ini, fim } = v.trecho
       const base = v.sons.find((s) => s.id === de)
       const onde = { id: base?.id ?? novoId(), instante: base?.instante ?? ini }
+      const dura = base && base.estado !== 'semnome' ? base.dura : fim - ini
       const som: SomNaTela = escolhido
-        ? { ...onde, estado: 'certo', nome: escolhido.nome, pagina: escolhido.pagina, decidido: true }
+        ? { ...onde, dura, estado: 'certo', ...nomeEPagina(escolhido), decidido: true }
         : { ...onde, estado: 'semnome', trecho: { ini, fim } }
       v.midia.tocador.pausar()
       v.midia.tocador.ir(som.instante)
@@ -272,9 +341,13 @@ export function useSessao(buscaDosVideos: Busca | null) {
     abrirExemplo,
     cancelar,
     tentarDeNovo,
+    tocarSom,
+    alternar,
+    irParaInstante,
     esquecerRecusa: useCallback(() => setRecusa(null), []),
     moverTrecho,
     soltarTrecho,
+    recomecarTrecho,
     marcarAqui,
     fecharTrecho,
     resolver,

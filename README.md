@@ -4,7 +4,7 @@
 
 Site que acha os efeitos sonoros usados em um vídeo e diz o nome e a página de cada um, para quem edita vídeos. Tudo acontece no navegador: o vídeo não sai do computador.
 
-Abra um vídeo e os sons conhecidos aparecem na linha do tempo, com "Talvez" nos duvidosos. O que faltou se acha marcando o trecho: o site mostra os cinco sons mais parecidos.
+Abra um vídeo e cada som conhecido vira um botão de uma mesa de sons, com "Talvez" nos duvidosos. Apertar o botão toca só aquele pedaço do vídeo. A cor é o tom do som, do grave (roxo) ao agudo (amarelo), e a mesma cor pinta a onda onde ele toca. O que faltou se acha marcando o trecho: o site mostra os cinco sons mais parecidos.
 
 ## Como rodar
 
@@ -28,6 +28,12 @@ A página lê o áudio do vídeo e o entrega a até quatro Web Workers, cada um 
 
 Trocar o catálogo é trocar o arquivo, desde que ele seja feito com os mesmos parâmetros. O site recusa abrir a busca se não forem. O formato está em `src/busca/catalogo.ts`.
 
+## De onde vem a cor de cada som
+
+O tom foi medido no áudio de cada som do catálogo, fora daqui: a média, em oitavas, das frequências dos primeiros 5 segundos, pesadas pelo que o ouvido escuta (curva A). Os cortes entre as cinco cores são 800, 1.100, 1.400 e 1.900 Hz. O resultado é o `src/tons/tons.bin`, de 6 kB, com três bytes por som: o resumo do endereço da página dele. Som que não está lá fica na cor neutra. O formato está em `src/tons/tons.ts`.
+
+Trocar o catálogo pede um `tons.bin` novo. Sem ele, os sons novos ficam na cor neutra.
+
 ## Como publicar
 
 Cada merge na `main` publica o site: o `deploy.yml` roda os testes, gera a imagem Docker (`ghcr.io/oliver-zyn/quale`) e pede o deploy na VPS por SSH, com os segredos do ambiente `producao`. Para voltar atrás, reverta o commit na `main`: uma imagem antiga não alcança quem já abriu a nova. O cache e os cabeçalhos ficam em `sws.toml`.
@@ -45,7 +51,8 @@ docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 | --- | --- |
 | `src/busca/` | A busca: o catálogo, a comparação e os Web Workers. As telas só conhecem `contrato.ts` e `ligada.ts` |
 | `src/midia/` | Abrir o vídeo, ler o áudio, tocar e desenhar a onda |
-| `src/exemplo/` | O exemplo animado, com os sons gerados e a busca de mentira |
+| `src/tons/` | O tom de cada som, que dá a cor dos botões |
+| `src/exemplo/` | O exemplo animado e a mesa da abertura, com os sons gerados e a busca de mentira |
 | `src/lista/` | "Meus sons": guardar no navegador, baixar e abrir a lista |
 | `src/telas/` e `src/pecas/` | As telas e os botões |
 | `src/estilo/tokens.css` | Todas as cores e medidas |
@@ -57,4 +64,4 @@ docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 - Vídeos de até 500 MB e 5 minutos, em MP4, MOV ou WebM.
 - O site pronto traz uma política de segurança que proíbe qualquer pedido para fora. Ela fica em `vite.config.ts` e, para os Web Workers, no cabeçalho de `sws.toml`.
 
-A letra é a Zilla Slab, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); nenhum áudio deles está aqui. O site pronto leva essas licenças em `licencas.txt`.
+A letra é a Gabarito, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); nenhum áudio deles está aqui. O site pronto leva essas licenças em `licencas.txt`.

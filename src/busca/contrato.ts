@@ -22,6 +22,8 @@ export interface SomAchado extends SomDoCatalogo {
   id: string
   /** Em que segundo do vídeo o som começa, se foi usado desde o início. */
   instante: number
+  /** Quantos segundos se sabe que o som dura. No vídeo ele pode ter sido cortado antes. */
+  dura?: number
   certeza: 'certo' | 'talvez'
 }
 

@@ -2,6 +2,9 @@ import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+/** Os botões dos sons do vídeo. */
+export const SONS = '[data-som]'
+
 export const video = (nome: string) => `testes/videos/${nome}`
 
 export async function abrirVideo(page: Page, arquivo: Parameters<Page['setInputFiles']>[1]) {
@@ -17,6 +20,10 @@ export async function abrirExemplo(page: Page) {
   })
 }
 
+/** Aperta o botão do som, que passa a ser o do painel. */
+export const escolher = (page: Page, nome: string) =>
+  page.locator(SONS, { hasText: nome }).first().click()
+
 export const posicao = (page: Page) =>
   page
     .getByRole('slider', { name: 'Posição no vídeo', includeHidden: true })
@@ -25,13 +32,12 @@ export const posicao = (page: Page) =>
 
 /** Arrasta na onda de um instante a outro. */
 export async function arrastar(page: Page, de: number, ate: number, duracao: number, solta = true) {
-  await page.evaluate(() => scrollTo(0, 0))
-  const r = (await page.locator('.margem').boundingBox())!
-  const y = (t: number) => r.y + (r.height * t) / duracao
-  await page.mouse.move(r.x + 30, y(de))
+  const r = (await page.locator('.trilha').boundingBox())!
+  const x = (t: number) => r.x + (r.width * t) / duracao
+  await page.mouse.move(x(de), r.y + 20)
   await page.mouse.down()
-  await page.mouse.move(r.x + 30, y((de + ate) / 2))
-  await page.mouse.move(r.x + 30, y(ate))
+  await page.mouse.move(x((de + ate) / 2), r.y + 20)
+  await page.mouse.move(x(ate), r.y + 20)
   if (solta) await page.mouse.up()
 }
 
@@ -41,12 +47,12 @@ export const lerOnda = (onda: Locator) =>
     const canvas = el as HTMLCanvasElement
     const { width, height } = canvas
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
-    const passo = (4 * height) / canvas.clientHeight
-    return Array.from({ length: Math.floor(height / passo) }, (_, i) => {
-      let x = 0
-      const linha = Math.floor(i * passo) * width
-      while (x < width && data[(linha + x) * 4 + 3]! > 60) x++
-      return x / width
+    const densidade = width / canvas.clientWidth
+    return Array.from({ length: Math.floor(canvas.clientWidth / 5) }, (_, i) => {
+      const x = Math.floor((i * 5 + 1.5) * densidade)
+      let cheios = 0
+      for (let y = 0; y < height; y++) if (data[(y * width + x) * 4 + 3]! > 60) cheios++
+      return cheios / height
     })
   })
 
@@ -78,6 +84,12 @@ const semContraste = () => {
     const razao = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
     if (razao < (texto ? 4.5 : 3)) ruins.push(`${el.textContent || el.tagName} ${razao.toFixed(2)}`)
   }
+  // O contorno de cada botão da mesa contra o fundo da página.
+  for (const el of document.querySelectorAll('.bloco button')) {
+    const a = brilho(cor(getComputedStyle(el).borderBottomColor))
+    const b = brilho(fundo(el.parentElement))
+    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3) ruins.push(`contorno ${el.textContent}`)
+  }
   return ruins
 }
 
@@ -86,7 +98,7 @@ export async function conferirTela(page: Page) {
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   expect(sobra, 'estouro de largura').toBeLessThanOrEqual(0)
 
-  const celular = page.viewportSize()!.width <= 700
+  const celular = page.viewportSize()!.width <= 760
   const pequenos = await page.evaluate(
     (minimo) =>
       [...document.querySelectorAll('button, a:not(.marca), label.bt')]
@@ -94,12 +106,12 @@ export async function conferirTela(page: Page) {
         .map((el) => ({ nome: el.textContent || el.ariaLabel, r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.height < minimo || r.width < 24)
         .map(({ nome, r }) => `${nome} ${r.width}x${r.height}`),
-    celular ? 40 : 24,
+    celular ? 44 : 24,
   )
   expect(pequenos, 'alvo de clique pequeno').toEqual([])
 
   const cobertos = await page.evaluate(() =>
-    [...document.querySelectorAll('.linha, .cands li, .grupo li')]
+    [...document.querySelectorAll('.painel-do-som, .cands li')]
       .filter((li) => {
         const a = li.querySelector('.nome')?.getBoundingClientRect()
         const b = li.querySelector('.acoes')?.getBoundingClientRect()
@@ -120,14 +132,16 @@ export async function conferirTela(page: Page) {
 export const LARGURAS = [
   { width: 1920, height: 1080 },
   { width: 1280, height: 800 },
+  { width: 768, height: 1024 },
   { width: 390, height: 844 },
+  { width: 360, height: 740 },
 ]
-/** Muda a janela e espera as linhas pararem no lugar novo. */
+/** Muda a janela e espera os botões pararem no lugar novo. */
 export async function mudarTamanho(page: Page, tamanho: { width: number; height: number }) {
   await page.setViewportSize(tamanho)
   await page.evaluate(async () => {
     const lugares = () =>
-      [...document.querySelectorAll('.linha')]
+      [...document.querySelectorAll('.bloco')]
         .map((l) => Object.values(l.getBoundingClientRect().toJSON()).join())
         .join(';')
     for (let iguais = 0, antes = ''; iguais < 5;) {
@@ -139,7 +153,7 @@ export async function mudarTamanho(page: Page, tamanho: { width: number; height:
   })
 }
 
-/** Confere a tela de agora nas três larguras. */
+/** Confere a tela de agora em todas as larguras. */
 export async function conferirLarguras(page: Page) {
   for (const tamanho of LARGURAS) {
     await mudarTamanho(page, tamanho)

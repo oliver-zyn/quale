@@ -1,15 +1,27 @@
 import { useEffect, useRef } from 'react'
-import { medida } from '../util/medida.ts'
+import type { Trecho } from '../busca/contrato.ts'
+import type { Midia } from '../midia/midia.ts'
+import type { Pedaco } from '../midia/onda.ts'
+import { donos } from '../midia/onda.ts'
+import type { Tom } from '../tons/tons.ts'
+import { cor, medida } from '../util/medida.ts'
 
-/** Distância entre uma barra e a seguinte. */
-export const passoDaOnda = () => medida('--passo-da-onda')
+export interface SomNaOnda extends Pedaco {
+  tom: Tom | undefined
+}
 
-/** Onde fica o meio da barra `i`, em px. */
-export const meioDaBarra = (i: number) => i * passoDaOnda() + medida('--traco') / 2
+interface Props {
+  picos: Midia['picos']
+  /** Que parte do vídeo aparece. */
+  janela: Trecho
+  /** Em ordem de começo. */
+  sons: SomNaOnda[]
+}
 
-/** A onda deitada na margem: o tempo desce, e cada barra vai do silêncio, à esquerda, ao pico. */
-export function Onda({ picos }: { picos: (n: number) => Float32Array }) {
+/** O volume do vídeo da esquerda para a direita. Cada som pinta a onda, com a cor do tom dele. */
+export function Onda({ picos, janela, sons }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const { ini, fim } = janela
   useEffect(() => {
     const canvas = ref.current!
     const pintar = () => {
@@ -20,18 +32,24 @@ export function Onda({ picos }: { picos: (n: number) => Float32Array }) {
       canvas.width = Math.round(l * densidade)
       canvas.height = Math.round(a * densidade)
       c.scale(densidade, densidade)
-      c.fillStyle = getComputedStyle(canvas).color
-      const passo = passoDaOnda()
-      const grossura = medida('--traco')
-      const minimo = medida('--traco-medio')
-      picos(Math.floor(a / passo)).forEach((p, i) =>
-        c.fillRect(0, i * passo, Math.max(minimo, p * l), grossura),
-      )
+      const passo = medida('--passo-da-onda')
+      const grossura = medida('--barra-da-onda')
+      const n = Math.floor(l / passo)
+      const neutra = cor('--cor-onda')
+      const cores = sons.map((s) => cor(`--cor-tom-${s.tom ?? 'neutro'}`))
+      const dono = donos(sons, { ini, fim }, n)
+      picos(n, { ini, fim }).forEach((p, i) => {
+        const altura = Math.max(grossura, p * a)
+        c.fillStyle = cores[dono[i]!] ?? neutra
+        c.beginPath()
+        c.roundRect(i * passo, (a - altura) / 2, grossura, altura, grossura / 2)
+        c.fill()
+      })
     }
     pintar()
     const tamanho = new ResizeObserver(pintar)
     tamanho.observe(canvas)
     return () => tamanho.disconnect()
-  }, [picos])
+  }, [picos, ini, fim, sons])
   return <canvas ref={ref} className="onda" aria-hidden="true" />
 }

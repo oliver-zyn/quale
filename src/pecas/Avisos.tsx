@@ -1,5 +1,13 @@
+import type { ComponentProps } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { assinarAvisos, avisoAtual, faladoAtual, fecharAviso } from '../util/avisos.ts'
+import { useAltura } from './useAltura.ts'
+
+function Faixa(props: ComponentProps<'div'>) {
+  const ref = useRef<HTMLDivElement>(null)
+  useAltura(ref, '--alt-aviso')
+  return <div ref={ref} className="aviso" role="region" aria-label="Aviso" {...props} />
+}
 
 export function Avisos() {
   const aviso = useSyncExternalStore(assinarAvisos, avisoAtual)
@@ -25,10 +33,7 @@ export function Avisos() {
   return (
     <>
       {aviso && (
-        <div
-          className="aviso"
-          role="region"
-          aria-label="Aviso"
+        <Faixa
           onPointerEnter={() => setParado(true)}
           onPointerLeave={() => setParado(false)}
           onFocus={() => setParado(true)}
@@ -50,7 +55,7 @@ export function Avisos() {
               Desfazer
             </button>
           )}
-        </div>
+        </Faixa>
       )}
       <div className="so-leitor" role="status">
         {falado}

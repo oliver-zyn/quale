@@ -121,12 +121,15 @@ export function App({ busca, guarda }: Props) {
         </a>
         <nav aria-label="Principal">
           {(rota === 'meus-sons' || (rota === 'inicio' && recusa)) && temVideo && (
-            <Botao onClick={() => irPara('video')}>Voltar ao vídeo</Botao>
+            <Botao className="puro" onClick={() => irPara('video')}>Voltar ao vídeo</Botao>
           )}
           {!procurando && (rota === 'video' || (rota === 'meus-sons' && !temVideo)) && (
-            <Botao onClick={irAoInicio}>Novo vídeo</Botao>
+            <Botao className="puro" onClick={irAoInicio}>
+              Novo vídeo
+            </Botao>
           )}
           <Botao
+            className="puro"
             aria-current={rota === 'meus-sons' ? 'page' : undefined}
             onClick={() => irPara('meus-sons')}
           >

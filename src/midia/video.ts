@@ -209,7 +209,7 @@ function midiaDoVideo(
     proporcao: video.videoWidth / video.videoHeight,
     audio,
     tocador,
-    picos: (n) => barras(volume, duracao, n),
+    picos: (n, { ini, fim }) => barras(volume, fim - ini, n, ini),
     montar(lugar) {
       lugar.append(video)
       return () => {
