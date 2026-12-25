@@ -104,8 +104,9 @@ function Demonstracao() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let i = 0
     const passo = () => {
-      setAceso(i < MESA_DE_EXEMPLO.length ? i++ : -1)
-      if (i <= MESA_DE_EXEMPLO.length) relogio.current = window.setTimeout(passo, PASSEIO)
+      const acabou = i === MESA_DE_EXEMPLO.length
+      setAceso(acabou ? -1 : i++)
+      if (!acabou) relogio.current = window.setTimeout(passo, PASSEIO)
     }
     relogio.current = window.setTimeout(passo, PASSEIO)
     return () => clearTimeout(relogio.current)
