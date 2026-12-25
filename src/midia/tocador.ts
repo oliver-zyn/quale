@@ -46,7 +46,9 @@ export abstract class Tocador {
     else this.tocar()
   }
 
+  /** Leva para outro instante. Se um trecho estava tocando, deixa de valer o fim dele. */
   ir(t: number) {
+    this.#ate = null
     this.tempo = prende(t, 0, this.duracao)
     this.posicionar(this.tempo)
     this.#avisar()
