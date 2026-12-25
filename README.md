@@ -1,7 +1,38 @@
 # Qualé
 
-Site que acha os efeitos sonoros usados em um vídeo e diz o nome de cada um, para quem edita vídeos.
+Site que acha os efeitos sonoros usados em um vídeo e diz o nome e a página de cada um, para quem edita vídeos. Tudo acontece no navegador: o vídeo não sai do computador.
 
-## Status
+A busca nos vídeos da pessoa **ainda não está ligada**. Hoje o site abre o vídeo, mostra a onda, toca e marca trechos; o resultado de uma busca aparece em "Ver com um exemplo".
 
-Em desenvolvimento.
+## Como rodar
+
+Precisa do Node 24 e, para os testes de tela, do Google Chrome.
+
+```bash
+npm ci
+npm run dev        # abre em http://localhost:5173
+npm run build      # gera o site em dist/
+npm run tipos      # checagem de tipos
+npm test           # testes de unidade
+npm run test:tela  # testes no Chrome escondido (rode o build antes)
+```
+
+## Onde fica cada coisa
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/busca/` | O contrato da busca e `ligada.ts`, o único arquivo que muda para ligar a busca de verdade |
+| `src/midia/` | Abrir o vídeo, ler o áudio, tocar e desenhar a onda |
+| `src/exemplo/` | O exemplo animado, com os sons gerados e a busca de mentira |
+| `src/lista/` | "Meus sons": guardar no navegador, baixar e abrir a lista |
+| `src/telas/` e `src/pecas/` | As telas e os botões |
+| `src/estilo/tokens.css` | Todas as cores e medidas |
+| `src/site.ts` | O nome do site |
+| `testes/videos/` | Vídeos de teste, refeitos por `gerar.sh` |
+
+## Limites
+
+- Vídeos de até 500 MB e 10 minutos, em MP4, MOV ou WebM.
+- O site pronto traz uma política de segurança que proíbe qualquer pedido para fora. Ela fica em `vite.config.ts`.
+
+A letra é a Zilla Slab, sob a [SIL Open Font License 1.1](https://openfontlicense.org).
