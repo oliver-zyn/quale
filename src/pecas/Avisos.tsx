@@ -27,6 +27,8 @@ export function Avisos() {
       {aviso && (
         <div
           className="aviso"
+          role="region"
+          aria-label="Aviso"
           onPointerEnter={() => setParado(true)}
           onPointerLeave={() => setParado(false)}
           onFocus={() => setParado(true)}
