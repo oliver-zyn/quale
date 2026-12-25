@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Busca, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
+import type { Busca, SomAchado, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
 import { ErroAoBaixar } from '../busca/contrato.ts'
 import { buscaDeExemplo } from '../exemplo/busca.ts'
 import { midiaDeExemplo } from '../exemplo/midia.ts'
@@ -11,7 +11,7 @@ import { avisar, dizer } from '../util/avisos.ts'
 import { irPara } from '../util/rota.ts'
 import { plural } from '../util/texto.ts'
 import type { SomNaTela } from './sons.ts'
-import { ajustarTrecho, atualizar, novoId, porInstante } from './sons.ts'
+import { ajustarTrecho, atualizar, destrocar, novoId, porInstante } from './sons.ts'
 
 export interface TrechoMarcado extends Trecho {
   id: string
@@ -35,6 +35,9 @@ export interface VideoAberto {
 /** No exemplo, a imagem acompanha a busca: marcar um trecho no meio dela brigaria com isso. */
 export const presa = ({ midia, andamento }: VideoAberto) => andamento != null && !!midia.acompanhar
 
+/** Leva o foco ao que voltou: o id do som, ou nada se ele não existia antes. */
+type AoVoltar = (id: string | undefined) => void
+
 export interface Recusa {
   arquivo: string
   motivo: MotivoDaRecusa
@@ -47,6 +50,8 @@ export function useSessao(buscaDosVideos: Busca | null) {
   const [aberto, setAberto] = useState<VideoAberto | null>(null)
   const agora = useRef<VideoAberto | null>(null)
   const controle = useRef<AbortController | null>(null)
+  /** A última lista que a busca entregou. */
+  const daBusca = useRef<SomAchado[]>([])
 
   const trocar = useCallback((novo: VideoAberto | null) => {
     const antes = agora.current
@@ -85,7 +90,9 @@ export function useSessao(buscaDosVideos: Busca | null) {
           mudar(() => ({ andamento }))
         },
         aoAchar(achados) {
-          if (!sinal.aborted) mudar(({ sons }) => ({ sons: atualizar(sons, achados) }))
+          if (sinal.aborted) return
+          daBusca.current = achados
+          mudar(({ sons }) => ({ sons: atualizar(sons, achados) }))
         },
       })
     } catch (e) {
@@ -189,9 +196,31 @@ export function useSessao(buscaDosVideos: Busca | null) {
     mudar(() => ({ trecho: null }))
   }, [mudar])
 
-  /** Dá um destino ao trecho aberto: um nome escolhido ou a marca de sem nome. */
+  /** Põe `depois` no lugar de `antes`; sem um deles, só entra ou só sai. Devolve o "Desfazer". */
+  const trocarSom = useCallback(
+    (antes: SomNaTela | undefined, depois: SomNaTela | null, aoVoltar: AoVoltar) => {
+      const { midia } = agora.current!
+      const achados = daBusca.current
+      const { id } = (depois ?? antes)!
+      mudar(({ sons }) => ({
+        sons: porInstante([...sons.filter((s) => s.id !== id), ...(depois ? [depois] : [])]),
+      }))
+      return () => {
+        if (agora.current?.midia !== midia) return
+        const novos = daBusca.current === achados ? undefined : daBusca.current
+        mudar(({ sons }) => ({ sons: destrocar(sons, id, antes, novos) }))
+        aoVoltar(antes?.id)
+      }
+    },
+    [mudar],
+  )
+
+  /**
+   * Dá um destino ao trecho aberto: um nome escolhido ou a marca de sem nome. Quando a marca toma o
+   * lugar de um nome, devolve o "Desfazer", para quem avisar do pedido.
+   */
   const resolver = useCallback(
-    (escolhido: SomDoCatalogo | null) => {
+    (escolhido: SomDoCatalogo | null, aoVoltar: AoVoltar) => {
       const v = agora.current
       if (!v?.trecho) return
       const { de, ini, fim } = v.trecho
@@ -202,24 +231,20 @@ export function useSessao(buscaDosVideos: Busca | null) {
         : { ...onde, estado: 'semnome', trecho: { ini, fim } }
       v.midia.tocador.pausar()
       v.midia.tocador.ir(som.instante)
-      mudar(({ sons }) => ({
-        sons: porInstante([...sons.filter((s) => s !== base), som]),
-        trecho: null,
-      }))
+      const desfazer = trocarSom(base, som, aoVoltar)
+      mudar(() => ({ trecho: null }))
+      if (escolhido) avisar(`Marcado como ${escolhido.nome}`, desfazer)
+      else if (base && base.estado !== 'semnome') return desfazer
     },
-    [mudar],
+    [mudar, trocarSom],
   )
   const confirmar = useCallback(
-    (som: SomNaTela) => {
+    (som: SomNaTela, aoVoltar: AoVoltar) => {
       if (som.estado !== 'talvez') return
-      mudar(({ sons }) => ({
-        sons: sons.map((s) =>
-          s.id === som.id ? { ...som, estado: 'certo', decidido: true } : s,
-        ),
-      }))
-      dizer(`Confirmado: ${som.nome}`)
+      const desfazer = trocarSom(som, { ...som, estado: 'certo', decidido: true }, aoVoltar)
+      avisar(`Confirmado: ${som.nome}`, desfazer)
     },
-    [mudar],
+    [trocarSom],
   )
   const verParecidos = useCallback(
     (som: SomNaTela) => {
@@ -231,16 +256,12 @@ export function useSessao(buscaDosVideos: Busca | null) {
     },
     [marcar],
   )
-  const apagarMarca = useCallback(
-    (som: SomNaTela) => {
-      const { midia } = agora.current ?? {}
-      mudar(({ sons }) => ({ sons: sons.filter((s) => s.id !== som.id) }))
-      avisar('Marca apagada', () => {
-        if (agora.current?.midia === midia)
-          mudar(({ sons }) => ({ sons: porInstante([...sons, som]) }))
-      })
+  const tirar = useCallback(
+    (som: SomNaTela, aoVoltar: AoVoltar) => {
+      const desfazer = trocarSom(som, null, aoVoltar)
+      avisar(som.estado === 'semnome' ? 'Marca apagada' : `Tirado da lista: ${som.nome}`, desfazer)
     },
-    [mudar],
+    [trocarSom],
   )
 
   return {
@@ -259,7 +280,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
     resolver,
     confirmar,
     verParecidos,
-    apagarMarca,
+    tirar,
   }
 }
 

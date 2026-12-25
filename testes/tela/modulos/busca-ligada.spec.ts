@@ -190,6 +190,7 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
   await chamar('seguir')
   const linhas = page.locator('.linhas .vai')
   await expect(linhas).toHaveText(['0:02,0 Apito', '0:04,1 Talvez Sino'])
+  await expect(page.getByRole('button', { name: 'Não é Apito, ver parecidos' })).toBeDisabled()
 
   await arrastar(page, 1.8, 2.6, 6)
   await expect(page.getByRole('heading', { name: 'Que som é este?' })).toBeFocused()
@@ -211,6 +212,104 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
   await chamar('comparar')
   await expect(page.locator('.cands li')).toHaveCount(5)
   await expect(falta).toHaveCount(0)
+})
+
+test('desfazer durante a busca não duplica nem deixa o som como decidido', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAchar([som('Apito', 2, 'talvez')])
+      await esperar('seguir')
+      aoAchar([som('Apito', 2, 'talvez'), som('Sino', 4, 'talvez')])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  const chamar = (nome: string) =>
+    page.evaluate((n) => (window as unknown as Record<string, () => void>)[n]!(), nome)
+  const linhas = page.locator('.linhas .vai')
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+
+  await page.getByRole('button', { name: 'É este: Apito' }).click()
+  await desfazer.click()
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito'])
+
+  // A busca avisa entre a escolha e o "Desfazer": o que ela achou no lugar da marca volta.
+  await arrastar(page, 3.9, 4.6, 6)
+  await page.getByRole('button', { name: 'É este: Parecido 0' }).click()
+  await chamar('seguir')
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:03,9 Parecido 0'])
+  await desfazer.click()
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:04,0 Talvez Sino'])
+
+  await page.getByRole('button', { name: 'É este: Apito' }).click()
+  await desfazer.click()
+  await chamar('acabar')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(linhas).toHaveText(['0:02,0 Talvez Apito', '0:04,0 Talvez Sino'])
+})
+
+test('"Desfazer" depois de abrir outro vídeo não mexe no novo', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      window.vez = (window.vez ?? 0) + 1
+      aoAchar([som('Do video ' + window.vez, 2, 'talvez')])`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  // Confirmado, o som voltaria mesmo por cima da lista da busca do vídeo novo.
+  await page.getByRole('button', { name: 'É este: Do video 1' }).click()
+  await page.getByRole('button', { name: 'Não é Do video 1, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'Tirar da lista' }).click()
+  await page.getByRole('button', { name: 'Novo vídeo' }).click()
+  await abrirVideo(page, video('com-som.webm'))
+  const linhas = page.locator('.linhas .vai')
+  await expect(linhas).toHaveText(['0:02,0 Talvez Do video 2'])
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
+  await expect(linhas).toHaveText(['0:02,0 Talvez Do video 2'])
+})
+
+test('tirar o último som de uma busca que falhou leva o foco ao "Tentar de novo"', async ({
+  page,
+}) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAchar([som('Apito', 2)])
+      throw new Error('parou')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await page.getByRole('button', { name: 'Não é Apito, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'Tirar da lista' }).click()
+  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeFocused()
+})
+
+test('se a busca troca o som confirmado, "Desfazer" leva o foco à linha que ficou', async ({
+  page,
+}) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAchar([som('Apito', 2, 'talvez')])
+      await esperar('seguir')
+      aoAchar([som('Buzina', 2.05)])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await page.getByRole('button', { name: 'É este: Apito' }).press('Enter')
+  await page.evaluate(() => (window as unknown as { seguir(): void }).seguir())
+  await page.getByRole('button', { name: 'Desfazer' }).press('Enter')
+  const linhas = page.locator('.linhas .vai')
+  await expect(linhas).toHaveText(['0:02,1 Buzina'])
+  await expect(linhas).toBeFocused()
 })
 
 for (const [saida, sair] of [

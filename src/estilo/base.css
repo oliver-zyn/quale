@@ -258,7 +258,8 @@ main {
   border: 0;
   background: none;
   padding: 0;
-  min-height: var(--pega);
+  /* Esticado até as bordas da faixa, o alvo passa de 44 px sem engrossá-la. */
+  margin: calc(var(--esp-3) * -1) 0;
   text-decoration: underline;
   text-underline-offset: var(--sublinhado);
   font-weight: var(--peso-forte);
@@ -266,6 +267,8 @@ main {
 }
 .aviso :focus-visible {
   outline-color: var(--cor-fundo);
+  /* Para dentro: fora da faixa clara, o contorno some no fundo da página. */
+  outline-offset: calc(var(--traco-medio) * -1);
 }
 
 @media (max-width: 700px) {

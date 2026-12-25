@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { abrirExemplo, arrastar, conferirLarguras, posicao } from '../../apoio/tela.ts'
+import {
+  abrirExemplo,
+  arrastar,
+  conferirLarguras,
+  mudarTamanho,
+  posicao,
+} from '../../apoio/tela.ts'
 
 const DURACAO = 22.5
 const linhas = '.linhas .vai'
@@ -120,6 +126,137 @@ test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita',
   await page.getByRole('button', { name: 'Apagar marca' }).press('Enter')
   await expect(page.locator(linhas)).toHaveCount(10)
   await expect(page.getByRole('button', { name: 'Desfazer' })).toBeFocused()
+})
+
+test('escolher, confirmar e trocar um nome podem ser desfeitos', async ({ page }) => {
+  await abrirExemplo(page)
+  const nomes = page.locator(linhas)
+  const antes = await nomes.allTextContents()
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+
+  await arrastar(page, 13.4, 14.4, DURACAO)
+  await page.getByRole('button', { name: 'É este: sonic ring' }).click()
+  await expect(nomes).toHaveCount(11)
+  await desfazer.click()
+  await expect(nomes).toHaveText(antes)
+  await expect(page.locator('.vai:focus, [data-marcar]:focus')).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'É este: Fast swoosh' }).click()
+  await desfazer.click()
+  await expect(nomes).toHaveText(antes)
+  await expect(nomes.filter({ hasText: 'Fast swoosh' })).toBeFocused()
+
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'É este: Original fah' }).click()
+  await expect(nomes.filter({ hasText: 'Original fah' })).toHaveCount(1)
+  await desfazer.click()
+  await expect(nomes).toHaveText(antes)
+  await expect(nomes.filter({ hasText: 'FAAAH' })).toBeFocused()
+
+  // Pedir para incluir também tira o nome que estava.
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'Pedir para incluir' }).click()
+  await page.getByRole('textbox').fill('um grito')
+  await page.getByRole('button', { name: 'Copiar pedido' }).click()
+  await expect(page.getByText('Sem nome, pedido copiado')).toBeVisible()
+  await desfazer.click()
+  await expect(nomes).toHaveText(antes)
+})
+
+test('o painel de um som da lista deixa tirar, com desfazer, e fechar não muda nada', async ({
+  page,
+}) => {
+  await abrirExemplo(page)
+  const nomes = page.locator(linhas)
+  const antes = await nomes.allTextContents()
+  const tirar = page.getByRole('button', { name: 'Tirar da lista' })
+
+  await page.keyboard.press('m')
+  await expect(page.locator('.painel')).toBeVisible()
+  await expect(tirar).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'Voltar aos sons' }).click()
+  await expect(nomes).toHaveText(antes)
+
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).press('Enter')
+  await conferirLarguras(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await tirar.press('Enter')
+  await expect(nomes).toHaveCount(9)
+  await expect(page.getByRole('button', { name: /^Meus sons/ })).toHaveText('Meus sons 1')
+  const desfazer = page.getByRole('button', { name: 'Desfazer' })
+  await expect(desfazer).toBeFocused()
+  await desfazer.press('Enter')
+  await expect(nomes).toHaveText(antes)
+  await expect(nomes.filter({ hasText: 'FAAAH' })).toBeFocused()
+
+  // No teclado, confirmar, escolher e pedir para incluir levam ao "Desfazer".
+  await page.getByRole('button', { name: 'É este: Fast swoosh' }).press('Enter')
+  await expect(desfazer).toBeFocused()
+  // O contorno de foco fica dentro da faixa: fora dela, some no fundo escuro.
+  const sobra = await desfazer.evaluate((botao) => {
+    const { outlineOffset, outlineWidth } = getComputedStyle(botao)
+    const fora = parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    const b = botao.getBoundingClientRect()
+    const faixa = botao.closest('.aviso')!.getBoundingClientRect()
+    return Math.max(faixa.top - (b.top - fora), b.bottom + fora - faixa.bottom)
+  })
+  expect(sobra).toBeLessThanOrEqual(0)
+
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).press('Enter')
+  await page.getByRole('button', { name: 'É este: Original fah' }).press('Enter')
+  await expect(page.getByText('Marcado como Original fah').first()).toBeVisible()
+  await expect(desfazer).toBeFocused()
+
+  await page.getByRole('button', { name: 'Não é Original fah, ver parecidos' }).press('Enter')
+  await page.getByRole('button', { name: 'Pedir para incluir' }).press('Enter')
+  await page.getByRole('textbox').fill('um grito')
+  await page.getByRole('button', { name: 'Copiar pedido' }).press('Enter')
+  await expect(page.locator('.aviso')).toContainText('Pedido copiado')
+  await expect(desfazer).toBeFocused()
+})
+
+test('as ações cabem na linha, com nome comprido, do celular ao computador', async ({
+  page,
+}) => {
+  await abrirExemplo(page)
+  await page.locator('.nome', { hasText: 'Crowd Cheer' }).evaluate((el) => {
+    el.textContent = 'Umsomdenomeenormesemnenhumespaco ' + 'muito comprido '.repeat(4)
+  })
+  for (const width of [360, 390, 701, 768, 1021, 1280]) {
+    await mudarTamanho(page, { width, height: 844 })
+    const problemas = await page.evaluate(() => {
+      const ruins = [...document.querySelectorAll('.linha')].flatMap((linha) => {
+        const nome = linha.querySelector('.vai')!.getBoundingClientRect()
+        const botoes = [...linha.querySelectorAll('.acoes > .bt')].map((b) =>
+          b.getBoundingClientRect(),
+        )
+        const fora = botoes.some((b) => b.right > innerWidth)
+        const emDuas = new Set(botoes.map((b) => Math.round(b.top))).size > 1
+        return fora || emDuas || nome.width < 150 ? [linha.textContent] : []
+      })
+      if (document.documentElement.scrollWidth > innerWidth) ruins.push('rola de lado')
+      return ruins
+    })
+    expect(problemas, `${width} px`).toEqual([])
+  }
+
+  // No celular, todo alvo da linha e o do aviso têm 44 px.
+  await page.getByRole('button', { name: 'É este: Fast swoosh' }).click()
+  for (const width of [360, 390]) {
+    await mudarTamanho(page, { width, height: 844 })
+    const pequenos = await page.evaluate(() =>
+      [...document.querySelectorAll('.linha .acoes > .bt, .aviso button')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width < 44 || r.height < 44)
+        .map((r) => `${r.width}x${r.height}`),
+    )
+    expect(pequenos, `${width} px`).toEqual([])
+    await expect(page.getByRole('region', { name: 'Aviso' })).toBeVisible()
+  }
 })
 
 test('se o navegador não deixar copiar, a tela diz e mostra o texto', async ({ page }) => {

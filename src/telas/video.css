@@ -32,11 +32,18 @@
   transform: translateY(var(--y));
   min-height: var(--alt-linha);
   display: flex;
+  /* Sem lugar para o nome e as ações lado a lado, elas descem. */
+  flex-wrap: wrap;
+  align-content: center;
   align-items: center;
-  gap: var(--esp-3);
+  column-gap: var(--esp-4);
+}
+.linha > .acoes {
+  /* O texto do primeiro botão alinha com o instante quando as ações estão embaixo. */
+  margin-left: calc(var(--esp-3) * -1);
 }
 .vai {
-  flex: 1;
+  flex: 1 1 calc(var(--larg-instante) * 3);
   min-width: 0;
   min-height: var(--alt-toque);
   display: flex;
@@ -307,6 +314,7 @@
   }
   .linha {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     justify-content: center;
     gap: 0;
@@ -315,7 +323,7 @@
     flex: none;
   }
   .linha > .acoes {
-    margin-left: calc(var(--larg-instante) - var(--esp-3));
+    flex-wrap: wrap;
   }
   .cands li {
     display: block;
