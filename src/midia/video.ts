@@ -53,7 +53,7 @@ function esperar(video: HTMLVideoElement, evento: string, sinal: AbortSignal) {
 async function carregar(video: HTMLVideoElement, url: string, sinal: AbortSignal) {
   video.preload = 'auto'
   video.playsInline = true
-  const pronto = esperar(video, 'loadeddata', sinal)
+  const pronto = esperar(video, 'loadedmetadata', sinal)
   video.src = url
   await pronto
 }
@@ -181,7 +181,6 @@ function midiaDoVideo(
 ): Midia {
   const tocador = new TocadorDeVideo(video, duracao)
   const volume = volumes(audio)
-  const aberta = new AbortController()
   let fila: Promise<unknown> = Promise.resolve()
   return {
     arquivo,
@@ -197,20 +196,21 @@ function midiaDoVideo(
       }
     },
     miniatura(t) {
-      const foto = fila.then(() => fotografar(url, Math.min(t, duracao), aberta.signal))
+      const foto = fila.then(() => fotografar(url, Math.min(t, duracao)))
       fila = foto
       return foto
     },
     fechar() {
       tocador.pausar()
-      aberta.abort()
-      fechar()
+      // Uma miniatura pedida antes de trocar de vídeo ainda precisa do arquivo.
+      void fila.finally(fechar)
     },
   }
 }
 
 /** Usa outro elemento de vídeo, para não tirar do lugar o que está na tela. */
-async function fotografar(url: string, t: number, sinal: AbortSignal) {
+async function fotografar(url: string, t: number) {
+  const sinal = AbortSignal.timeout(10_000)
   const video = document.createElement('video')
   video.muted = true
   try {

@@ -3,7 +3,6 @@ import type { Busca, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
 import { buscaDeExemplo } from '../exemplo/busca.ts'
 import { midiaDeExemplo } from '../exemplo/midia.ts'
 import { ROTEIRO } from '../exemplo/roteiro.ts'
-import { linkSeguro } from '../lista/sons.ts'
 import type { Midia } from '../midia/midia.ts'
 import type { MotivoDaRecusa } from '../midia/video.ts'
 import { abrirVideo, ErroDeVideo } from '../midia/video.ts'
@@ -178,9 +177,8 @@ export function useSessao(buscaDosVideos: Busca | null) {
       const { de, ini, fim } = v.trecho
       const base = v.sons.find((s) => s.id === de)
       const onde = { id: base?.id ?? novoId(), instante: base?.instante ?? ini }
-      const link = escolhido && linkSeguro(escolhido.pagina)
-      const som: SomNaTela = link
-        ? { ...onde, estado: 'certo', nome: escolhido.nome, pagina: link }
+      const som: SomNaTela = escolhido
+        ? { ...onde, estado: 'certo', nome: escolhido.nome, pagina: escolhido.pagina }
         : { ...onde, estado: 'semnome', trecho: { ini, fim } }
       v.midia.tocador.pausar()
       v.midia.tocador.ir(som.instante)
@@ -203,6 +201,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
   )
   const verParecidos = useCallback(
     (som: SomNaTela) => {
+      if (agora.current?.andamento != null) return
       agora.current?.midia.tocador.pausar()
       agora.current?.midia.tocador.ir(som.instante)
       if (som.estado === 'semnome') marcar(som.trecho.ini, som.trecho.fim, som.id)

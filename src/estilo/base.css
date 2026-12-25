@@ -89,6 +89,11 @@ video {
   white-space: nowrap;
   cursor: pointer;
 }
+.bt:disabled {
+  color: var(--cor-traco);
+  cursor: default;
+  text-decoration: none;
+}
 .bt.principal {
   color: var(--cor-texto);
 }
@@ -101,14 +106,14 @@ video {
 .bt.puro {
   padding: 0;
 }
-.bt:hover,
+.bt:hover:not(:disabled),
 .bt.icone:hover,
 .bt[aria-current],
 .bt.tocar,
 .bt.icone[aria-pressed='true'] {
   color: var(--cor-texto);
 }
-.bt:not(.icone, .cheio):hover {
+.bt:not(.icone, .cheio, :disabled):hover {
   text-decoration: underline;
   text-underline-offset: var(--sublinhado);
 }

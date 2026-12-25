@@ -36,7 +36,7 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
     }
     const antes = guarda.sons().length
     if (!guarda.juntar(lida.sons)) {
-      setRecusa('O navegador não tem espaço para essa lista. A sua continua como estava.')
+      setRecusa('O navegador não deixou guardar essa lista. A sua continua como estava.')
       return
     }
     const novos = guarda.sons().length - antes

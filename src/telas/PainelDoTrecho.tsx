@@ -2,13 +2,14 @@ import type { FormEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Busca, SomDoCatalogo } from '../busca/contrato.ts'
 import { MAXIMO_DE_CANDIDATOS } from '../busca/contrato.ts'
-import { linkSeguro } from '../lista/sons.ts'
+import { somSeguro } from '../lista/sons.ts'
 import type { Midia } from '../midia/midia.ts'
 import { Botao, BotaoIcone, OuvirNaPagina } from '../pecas/Botoes.tsx'
 import { avisar, dizer } from '../util/avisos.ts'
 import { copiar } from '../util/copiar.ts'
 import { textoDoPedido } from '../util/pedido.ts'
 import { tempo } from '../util/texto.ts'
+import { telaPequena } from './medidas.ts'
 import type { TrechoMarcado } from './useSessao.ts'
 
 type Candidatos = SomDoCatalogo[] | 'comparando' | 'falhou'
@@ -23,8 +24,8 @@ function useCandidatos(busca: Busca | null, midia: Midia, trecho: TrechoMarcado)
     busca.candidatos(midia.audio, solto, signal).then(
       (achados) => {
         if (signal.aborted) return
-        const comLink = achados.filter((a) => linkSeguro(a.pagina))
-        setCandidatos(comLink.slice(0, MAXIMO_DE_CANDIDATOS))
+        const servem = achados.map(somSeguro).filter((s) => s !== null)
+        setCandidatos(servem.slice(0, MAXIMO_DE_CANDIDATOS))
       },
       () => {
         if (!signal.aborted) setCandidatos('falhou')
@@ -58,7 +59,11 @@ export function PainelDoTrecho(props: Props) {
 
   useEffect(() => {
     titulo.current!.focus({ preventScroll: true })
-    secao.current!.scrollIntoView({ block: 'nearest' })
+    // Só no quadro seguinte o painel já está na altura do trecho.
+    const quadro = requestAnimationFrame(() =>
+      secao.current?.scrollIntoView({ block: telaPequena() ? 'start' : 'nearest' }),
+    )
+    return () => cancelAnimationFrame(quadro)
   }, [])
 
   const pergunta = pedindo

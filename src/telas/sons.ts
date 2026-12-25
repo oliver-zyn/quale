@@ -1,5 +1,5 @@
 import type { SomAchado, Trecho } from '../busca/contrato.ts'
-import { linkSeguro } from '../lista/sons.ts'
+import { somSeguro } from '../lista/sons.ts'
 
 /** Um som na lista do vídeo. "Sem nome" é sempre uma marca feita pela pessoa. */
 export type SomNaTela =
@@ -11,10 +11,10 @@ export type SomComNome = Extract<SomNaTela, { nome: string }>
 let ultimo = 0
 export const novoId = () => `s${++ultimo}`
 
-/** Confere o link de um som vindo da busca. Sem um link https, ele não entra na tela. */
-export function doAchado({ nome, pagina, instante, certeza }: SomAchado): SomComNome | null {
-  const link = linkSeguro(pagina)
-  return link === null ? null : { id: novoId(), instante, estado: certeza, nome, pagina: link }
+/** Um som vindo da busca. Sem nome ou sem link https, ele não entra na tela. */
+export function doAchado({ instante, certeza, ...resto }: SomAchado): SomComNome | null {
+  const som = somSeguro(resto)
+  return som && { id: novoId(), instante, estado: certeza, ...som }
 }
 
 export const porInstante = (sons: SomNaTela[]) => sons.toSorted((a, b) => a.instante - b.instante)

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Midia } from '../midia/midia.ts'
 import { meioDaBarra, PASSO_DA_ONDA } from '../pecas/Onda.tsx'
 import { prende } from '../util/numeros.ts'
-import { MEIO_DA_LETRA, primeiraLinha } from './medidas.ts'
+import { MEIO_DA_LETRA, primeiraLinha, telaPequena } from './medidas.ts'
 import { espalhar } from './posicoes.ts'
 
 export interface Item {
@@ -58,7 +58,8 @@ export function Partitura({ midia, itens, quantos, atual, margem }: Props) {
     const arrumar = () => {
       const linhas = [...lista.current!.children] as HTMLElement[]
       const topo = ref.current!.getBoundingClientRect().top + window.scrollY
-      const livre = window.innerHeight - topo - medida('--pe')
+      // No celular a página rola de qualquer jeito: encher a janela só afastaria os picos.
+      const livre = telaPequena() ? 0 : window.innerHeight - topo - medida('--pe')
       const nomes = quantos * medida('--alt-linha') * FOLGA_ENTRE_LINHAS
       const onda =
         Math.ceil(Math.max(medida('--alt-onda-minima'), livre, nomes) / PASSO_DA_ONDA) *

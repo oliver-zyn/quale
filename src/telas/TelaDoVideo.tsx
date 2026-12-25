@@ -42,7 +42,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
     procurando || solto ? null : (sons.findLast((s) => s.instante <= t.tempo + 0.001)?.id ?? null),
   )
   useSeguirAtual(raiz, atual, tocador)
-  useTeclado(tocador, procurando, sessao)
+  useAtalhos(tocador, procurando, sessao)
   const focarDepois = useFocoDepois(raiz, procurando, marcado?.id ?? null)
 
   const itens = useMemo((): Item[] => {
@@ -87,6 +87,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
             <Acoes
               som={som}
               salvos={salvos}
+              procurando={procurando}
               parecidos={busca ? 'Ver parecidos' : 'Abrir o trecho'}
               aoVerParecidos={() => verParecidos(som)}
               aoConfirmar={() => {
@@ -182,7 +183,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
         <Palco midia={midia} parado={procurando} />
         <Transporte tocador={tocador} />
         <p className="faltou">
-          {busca ? 'Faltou algum som?' : 'Quer ouvir uma parte?'}
+          {busca ? 'Faltou algum som?' : 'Ouvir uma parte?'}
           <Botao
             className="principal"
             data-marcar=""
@@ -234,12 +235,14 @@ const LinhaDoSom = ({ som, acoes, aoIr }: PropsDaLinha) => (
 interface PropsDasAcoes {
   som: SomNaTela
   salvos: Salvos
+  procurando: boolean
   parecidos: string
   aoVerParecidos: () => void
   aoConfirmar: () => void
   aoApagar: () => void
 }
-function Acoes({ som, salvos, parecidos, aoVerParecidos, aoConfirmar, aoApagar }: PropsDasAcoes) {
+function Acoes(props: PropsDasAcoes) {
+  const { som, salvos, procurando, parecidos, aoVerParecidos, aoConfirmar, aoApagar } = props
   if (som.estado === 'semnome')
     return (
       <div className="acoes">
@@ -253,7 +256,11 @@ function Acoes({ som, salvos, parecidos, aoVerParecidos, aoConfirmar, aoApagar }
   if (som.estado === 'talvez')
     return (
       <div className="acoes">
-        <Botao aria-label={`Não é ${som.nome}, ver parecidos`} onClick={aoVerParecidos}>
+        <Botao
+          disabled={procurando}
+          aria-label={`Não é ${som.nome}, ver parecidos`}
+          onClick={aoVerParecidos}
+        >
           Não é
         </Botao>
         <Botao className="principal" aria-label={`É este: ${som.nome}`} onClick={aoConfirmar}>
@@ -330,13 +337,13 @@ function useSeguirAtual(raiz: Raiz, atual: string | null, tocador: Tocador) {
   }, [raiz, atual, tocador])
 }
 
-function useTeclado(tocador: Tocador, procurando: boolean, sessao: Sessao) {
+function useAtalhos(tocador: Tocador, procurando: boolean, sessao: Sessao) {
   const { fecharTrecho, marcarAqui } = sessao
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return fecharTrecho()
       const alvo = e.target as Element
-      if (procurando || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.repeat || procurando || e.ctrlKey || e.metaKey || e.altKey) return
       if (alvo.closest('input, textarea')) return
       // Espaço toca e pausa como num editor; nos nomes, quem leva até o som é o Enter.
       if (e.key === ' ' && (!alvo.closest('button, a') || alvo.closest('.vai'))) {
@@ -352,9 +359,15 @@ function useTeclado(tocador: Tocador, procurando: boolean, sessao: Sessao) {
     const aoSoltar = (e: KeyboardEvent) => {
       if (e.key === ' ' && (e.target as Element).closest('.vai')) e.preventDefault()
     }
+    // Com a aba escondida, ninguém para o trecho no fim nem conta o tempo do exemplo.
+    const aoEsconder = () => {
+      if (document.hidden) tocador.pausar()
+    }
+    document.addEventListener('visibilitychange', aoEsconder)
     document.addEventListener('keydown', aoTeclar)
     document.addEventListener('keyup', aoSoltar)
     return () => {
+      document.removeEventListener('visibilitychange', aoEsconder)
       document.removeEventListener('keydown', aoTeclar)
       document.removeEventListener('keyup', aoSoltar)
     }

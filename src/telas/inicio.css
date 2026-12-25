@@ -72,6 +72,7 @@
   .abertura .ao-lado {
     position: static;
     align-self: stretch;
+    padding: var(--esp-2) 0 var(--esp-3);
   }
   .solta {
     aspect-ratio: auto;

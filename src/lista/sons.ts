@@ -34,17 +34,23 @@ export function linkSeguro(valor: unknown): string | null {
 const texto = (v: unknown) =>
   typeof v === 'string' && v.trim() && v.length <= MAXIMO_DO_TEXTO ? v : null
 
+/** Só o nome e o link de um som, ou null se um dos dois não servir. Vale para arquivo e para busca. */
+export function somSeguro(valor: { nome?: unknown; pagina?: unknown }): SomDoCatalogo | null {
+  const nome = texto(valor.nome)
+  const pagina = linkSeguro(valor.pagina)
+  return nome && pagina ? { nome, pagina } : null
+}
+
 function lerSom(valor: unknown): SomSalvo | null {
   if (typeof valor !== 'object' || valor === null) return null
   const v = valor as Record<string, unknown>
-  const nome = texto(v.nome)
+  const som = somSeguro(v)
   const video = texto(v.video)
-  const pagina = linkSeguro(v.pagina)
   const miniatura = v.miniatura ?? null
-  if (!nome || !video || !pagina) return null
-  if (miniatura === null) return { nome, pagina, video, miniatura }
+  if (!som || !video) return null
+  if (miniatura === null) return { ...som, video, miniatura }
   if (typeof miniatura !== 'string' || miniatura.length > MAXIMO_DA_MINIATURA) return null
-  return MINIATURA.test(miniatura) ? { nome, pagina, video, miniatura } : null
+  return MINIATURA.test(miniatura) ? { ...som, video, miniatura } : null
 }
 
 /**
