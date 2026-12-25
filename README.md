@@ -23,11 +23,11 @@ npm run test:tela  # testes no Chrome escondido (rode o build antes)
 
 Cada merge na `main` publica o site: o `deploy.yml` roda os testes, gera a imagem Docker (`ghcr.io/oliver-zyn/quale`) e pede o deploy na VPS por SSH, com os segredos do ambiente `producao`. Para voltar atrás, reverta o commit na `main`: uma imagem antiga não alcança quem já abriu a nova. O cache e os cabeçalhos ficam em `sws.toml`.
 
-Para conferir a imagem na máquina:
+Para conferir a imagem na máquina, em http://localhost:3310:
 
 ```bash
 docker build -t quale .
-docker run --rm -p 8080:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
+docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 ```
 
 ## Onde fica cada coisa
