@@ -268,7 +268,10 @@ test('sem o arquivo do catálogo, a tela explica, e tentar de novo funciona', as
   await abrirVideo(page, video('com-som.mp4'))
   await expect(page.getByRole('heading', { name: 'Não deu para baixar a lista' })).toBeVisible()
   await page.getByRole('button', tocar).click()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  // Durante a busca não há botão de pausar.
+  expect(await page.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
   await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
 })
 

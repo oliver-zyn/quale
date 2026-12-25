@@ -134,6 +134,8 @@ export function useSessao(buscaDosVideos: Busca | null) {
   const tentarDeNovo = useCallback(() => {
     if (!agora.current?.falha) return
     controle.current = new AbortController()
+    // Durante a busca o botão de pausar some.
+    agora.current.midia.tocador.pausar()
     mudar(() => ({ andamento: 0, falha: null }))
     void procurar()
   }, [mudar, procurar])

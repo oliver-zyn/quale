@@ -236,7 +236,7 @@ const Falhou = ({ falha, aoTentar }: PropsDaFalha) => (
     </h2>
     <p>
       {falha === 'baixar'
-        ? 'Confira a internet e tente de novo. O vídeo continua aberto.'
+        ? 'Confira a internet e tente de novo. Se não der, recarregue a página e abra o vídeo.'
         : 'O vídeo continua aberto: dá para procurar de novo.'}
     </p>
     <Botao className="cheio" onClick={aoTentar}>
