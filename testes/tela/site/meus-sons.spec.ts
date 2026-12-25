@@ -98,6 +98,42 @@ test('uma lista de antes abre igual: cor do tom, e neutra em som desconhecido', 
   await expect(painel).toContainText('Som 2')
 })
 
+test('sem o arquivo dos tons, tudo fica neutro, e a tela seguinte tenta de novo', async ({
+  page,
+}) => {
+  let pedidos = 0
+  await page.route('**/tons-*.bin', (rota) => (pedidos++ ? rota.continue() : rota.abort()))
+  await abrirExemplo(page)
+  await expect(page.locator('.mesa .tom-neutro')).toHaveCount(10)
+  await page.getByRole('button', { name: 'Salvar Metal pipe clang' }).click()
+  await meusSons(page)
+  await expect(page.locator('li.tom-4', { hasText: 'Metal pipe clang' })).toHaveCount(1)
+})
+
+test('no celular, um aviso de nome comprido não tapa o último botão', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const nome = 'Umsomdenomeenormesemnenhumespaco com um nome bem comprido mesmo'
+  const sons = [{ ...som(0), nome }, ...Array.from({ length: 12 }, (_, i) => som(i + 1))]
+  await page.goto('/')
+  await page.evaluate((l) => localStorage.setItem('meus-sons', l), lista(sons))
+  await page.reload()
+  await meusSons(page)
+  await page.getByRole('button', { name: `Salvar ${nome}` }).click()
+  const aviso = page.locator('.aviso')
+  await expect(aviso).toContainText('Tirado dos salvos')
+  await page.locator(itens).last().click()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const ultimo = (await page.locator(itens).last().boundingBox())!
+  expect(ultimo.y + ultimo.height).toBeLessThan((await aviso.boundingBox())!.y)
+
+  // O lugar do aviso e o do painel somem com eles.
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(aviso).toHaveCount(0)
+  await page.getByRole('button', { name: 'Novo vídeo' }).click()
+  const sobrou = await page.evaluate(() => document.documentElement.getAttribute('style'))
+  expect(sobrou || null).toBeNull()
+})
+
 test('voltar ao vídeo mantém o resultado', async ({ page }) => {
   await salvarTres(page)
   await page.getByRole('button', { name: 'Voltar ao vídeo' }).click()

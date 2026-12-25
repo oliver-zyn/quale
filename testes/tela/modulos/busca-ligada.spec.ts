@@ -403,3 +403,29 @@ test('no celular, o painel e o aviso não tapam o último botão', async ({ page
     expect(aviso.y + aviso.height).toBeLessThanOrEqual(painel.y)
   }
 })
+
+test('apertar um som durante a busca só escolhe, e a escolha fica no fim dela', async ({
+  page,
+}) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAchar([som('Apito', 1), som('Buzina', 2), som('Sino', 4)])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await escolher(page, 'Buzina')
+  const atual = page.locator('.bloco.atual')
+  await expect(atual).toHaveText('Buzina 0:02,0')
+  expect(await page.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+  await page.evaluate(() => (window as unknown as { acabar(): void }).acabar())
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(atual).toHaveText('Buzina 0:02,0')
+
+  // Tirar o escolhido passa a vez ao seguinte, e não ao que estava tocando.
+  await page.getByRole('button', { name: 'Não é Buzina, ver parecidos' }).click()
+  await page.getByRole('button', { name: 'Tirar da lista' }).click()
+  await expect(atual).toHaveText('Sino 0:04,0')
+})

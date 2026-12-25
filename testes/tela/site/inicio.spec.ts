@@ -50,6 +50,17 @@ test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, 
   page,
 }) => {
   await page.clock.install()
+  // Conta os passos marcados: depois do último botão, não pode sobrar nenhum.
+  await page.addInitScript(() => {
+    const w = window as unknown as { passos: number }
+    w.passos = 0
+    const marcar = window.setTimeout
+    window.setTimeout = ((fazer: TimerHandler, espera?: number, ...resto: unknown[]) => {
+      if (espera === 420) w.passos++
+      return marcar(fazer, espera, ...resto)
+    }) as typeof window.setTimeout
+  })
+  const passos = () => page.evaluate(() => (window as unknown as { passos: number }).passos)
   await page.goto('/')
   const aceso = page.locator('.demonstracao .atual')
   const nomes = await page.locator('.demonstracao .nome').allTextContents()
@@ -60,8 +71,11 @@ test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, 
   }
   await page.clock.runFor(420)
   await expect(aceso).toHaveCount(0)
-  await page.clock.runFor(420)
+  const dados = await passos()
+  expect(dados).toBeGreaterThanOrEqual(nomes.length)
+  await page.clock.runFor(4200)
   await expect(aceso).toHaveCount(0)
+  expect(await passos(), 'o passeio acabou').toBe(dados)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()

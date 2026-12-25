@@ -85,11 +85,37 @@ test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }
   expect(new Set(cores).size, 'cinco cores').toBe(5)
   await expect(page.locator('.escala')).toHaveText('GraveAgudo')
 
+  // A onda tem a cor do som onde ele toca, e a neutra onde não há nenhum.
+  const naOnda = (t: number) =>
+    page.locator('.onda').evaluate((el, parte) => {
+      const canvas = el as HTMLCanvasElement
+      const barra = Math.floor((canvas.clientWidth * parte) / 5)
+      const x = Math.floor(((barra * 5 + 1.5) * canvas.width) / canvas.clientWidth)
+      const [r, g, b] = canvas.getContext('2d')!.getImageData(x, canvas.height / 2, 1, 1).data
+      return `rgb(${r}, ${g}, ${b})`
+    }, t / DURACAO)
+  const corDo = (nome: string) =>
+    page
+      .locator('.bloco button', { hasText: nome })
+      .evaluate((b) => getComputedStyle(b).borderTopColor)
+  expect(await naOnda(2.3)).toBe(await corDo('Metal pipe clang'))
+  expect(await naOnda(11.9)).toBe(await corDo('FAAAH'))
+  expect(cores).not.toContain(await naOnda(1))
+
   // No computador tudo cabe na janela: quem rola é a mesa.
-  for (const [width, height] of [[1920, 1080], [1920, 800], [1366, 657], [1024, 768], [1280, 800]]) {
+  for (const [width, height] of [[1920, 1080], [1920, 800], [1366, 657], [1024, 768], [1280, 800], [1280, 745]]) {
     await mudarTamanho(page, { width: width!, height: height! })
     const sobra = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
     expect(sobra, `${width} x ${height}`).toBeLessThanOrEqual(0)
+    // Um vídeo mais estreito, como a gravação da tela de um celular.
+    const emPe = await page.locator('.folha').evaluate((folha: HTMLElement) => {
+      const antes = folha.style.getPropertyValue('--proporcao')
+      folha.style.setProperty('--proporcao', '0.45')
+      const sobra = document.documentElement.scrollHeight - innerHeight
+      folha.style.setProperty('--proporcao', antes)
+      return sobra
+    })
+    expect(emPe, `em pé, ${width} x ${height}`).toBeLessThanOrEqual(0)
   }
 
   // As ações ficam em cima da mesa; no celular, presas embaixo.
@@ -161,6 +187,25 @@ test('marcar um trecho, ouvir só ele, comparar e escolher', async ({ page }) =>
   await expect(page.locator('.bloco.atual')).toContainText('sonic ring')
 })
 const segundos = (t: string) => Number(t.split(':')[1]!.replace(',', '.'))
+
+test('arrastar outro trecho com um aberto não tira a onda do lugar', async ({ page }) => {
+  await abrirExemplo(page)
+  await escolher(page, 'FAAAH')
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
+  await expect(page.getByRole('button', { name: 'Tirar da lista' })).toBeVisible()
+  const lugar = () => page.locator('.trilha').boundingBox()
+  const antes = (await lugar())!
+  await page.mouse.move(antes.x + 80, antes.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(antes.x + 160, antes.y + 20)
+  await expect(page.locator('.painel')).toBeVisible()
+  expect(await lugar()).toEqual(antes)
+  await page.mouse.up()
+  expect(await lugar()).toEqual(antes)
+  // O trecho novo não é mais do FAAAH.
+  await expect(page.getByRole('heading', { name: /./ }).nth(1)).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Tirar da lista' })).toHaveCount(0)
+})
 
 test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita', async ({
   page,
