@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { abrirExemplo, conferirLarguras } from '../../apoio/tela.ts'
+import { abrirExemplo, conferirLarguras, escolher, SONS } from '../../apoio/tela.ts'
 
 const itens = '.grupo li'
 const meusSons = (page: Page) => page.getByRole('button', { name: /^Meus sons/ }).click()
@@ -21,8 +21,10 @@ const lista = (sons: unknown[], versao = 1) =>
 
 async function salvarTres(page: Page) {
   await abrirExemplo(page)
-  for (const nome of ['Metal pipe clang', 'bonk meme', 'FAAAH'])
+  for (const nome of ['Metal pipe clang', 'bonk meme', 'FAAAH']) {
+    await escolher(page, nome)
     await page.getByRole('button', { name: `Salvar ${nome}` }).click()
+  }
   await meusSons(page)
   await expect(page.locator('.grupo img')).toHaveCount(3)
 }
@@ -54,6 +56,7 @@ test('continua lá depois de recarregar, com a miniatura; buscar, tirar e desfaz
   await expect(page.locator(itens)).toHaveCount(1)
   await page.getByRole('searchbox').fill('zzz')
   await page.getByRole('button', { name: 'Limpar a busca' }).click()
+  await page.locator(itens, { hasText: 'bonk meme' }).click()
   await page.getByRole('button', { name: 'Salvar bonk meme' }).click()
   await expect(page.locator(itens)).toHaveCount(2)
   await page.getByRole('button', { name: 'Desfazer' }).click()
@@ -64,14 +67,45 @@ test('continua lá depois de recarregar, com a miniatura; buscar, tirar e desfaz
   ])
 })
 
+test('uma lista de antes abre igual: cor do tom, e neutra em som desconhecido', async ({
+  page,
+}) => {
+  const deAntes = lista([
+    { ...som(1), nome: 'FAAAH', pagina: 'https://www.myinstants.com/pt/instant/faaah-63455/' },
+    som(2),
+    som(3),
+  ])
+  await page.goto('/')
+  await page.evaluate((l) => localStorage.setItem('meus-sons', l), deAntes)
+  const pedidos: string[] = []
+  page.on('request', (r) => pedidos.push(r.url()))
+  await page.reload()
+  await meusSons(page)
+  await expect(page.locator('.tom-2', { hasText: 'FAAAH' })).toHaveCount(1)
+  await expect(page.locator('li.tom-neutro')).toHaveCount(2)
+  expect(pedidos.filter((u) => /qcat|wasm/.test(u)), 'a cor não traz a busca').toEqual([])
+  expect(await guardado(page)).toBe(deAntes)
+
+  // Apertar escolhe; tirar o escolhido passa a vez a quem fica no lugar.
+  const painel = page.locator('.painel-do-som')
+  await expect(painel).toContainText('FAAAH')
+  await page.locator(itens, { hasText: 'Som 2' }).click()
+  await page.getByRole('button', { name: 'Copiar nome: Som 2' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Som 2')
+  await page.getByRole('button', { name: 'Salvar Som 2' }).click()
+  await expect(painel).toContainText('Som 3')
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(painel).toContainText('Som 2')
+})
+
 test('voltar ao vídeo mantém o resultado', async ({ page }) => {
   await salvarTres(page)
   await page.getByRole('button', { name: 'Voltar ao vídeo' }).click()
-  await expect(page.locator('.linhas .vai')).toHaveCount(10)
+  await expect(page.locator(SONS)).toHaveCount(10)
   await page.goBack()
   await expect(page.locator(itens)).toHaveCount(3)
   await page.goBack()
-  await expect(page.locator('.linhas .vai')).toHaveCount(10)
+  await expect(page.locator(SONS)).toHaveCount(10)
 })
 
 test('baixar, limpar o navegador e abrir traz tudo; abrir de novo não repete', async ({ page }) => {
@@ -164,6 +198,7 @@ test('sem espaço para a miniatura, o som fica e a tela avisa', async ({ page })
     }
   })
   await abrirExemplo(page)
+  await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
   await expect(page.locator('.aviso')).toContainText('sem a miniatura')
   await page.reload()
@@ -180,6 +215,7 @@ test('se o navegador recusar guardar, a tela avisa, e a miniatura vai na lista b
     }
   })
   await abrirExemplo(page)
+  await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
   await expect(page.locator('.aviso')).toContainText('O navegador não deixou guardar')
   await meusSons(page)

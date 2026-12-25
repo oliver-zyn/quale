@@ -8,6 +8,7 @@ import {
   conferirLarguras,
   lerOnda,
   posicao,
+  SONS,
   video,
 } from '../../apoio/tela.ts'
 import { LUGARES } from '../../unidade/busca/sintetico.ts'
@@ -21,7 +22,7 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await abrirVideo(page, video(arquivo))
     await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
     await expect(page.getByRole('heading', { name: arquivo })).toBeVisible()
-    await expect(page.locator('.linhas .vai')).toHaveCount(0)
+    await expect(page.locator(SONS)).toHaveCount(0)
     await expect(page.locator('.relogio')).toHaveText('0:00,0 / 0:06')
 
     // Os apitos são aos 2 s e aos 4 s, com 0,4 s cada.
@@ -36,8 +37,8 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await expect.poll(() => posicao(page)).toBeGreaterThan(0.3)
     await page.getByRole('button', { name: 'Pausar' }).click()
 
-    const r = (await page.locator('.margem').boundingBox())!
-    await page.mouse.click(r.x + 30, r.y + r.height / 2)
+    const r = (await page.locator('.trilha').boundingBox())!
+    await page.mouse.click(r.x + r.width / 2, r.y + 20)
     expect(await posicao(page)).toBeCloseTo(3, 1)
     await expect
       .poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime))
@@ -74,8 +75,8 @@ test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) =>
   await arrastar(page, 0.5, 3, 6)
   await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
-  const r = (await page.locator('.margem').boundingBox())!
-  await page.mouse.click(r.x + 30, r.y + r.height * 0.7)
+  const r = (await page.locator('.trilha').boundingBox())!
+  await page.mouse.click(r.x + r.width * 0.7, r.y + 20)
   await expect.poll(() => posicao(page)).toBeGreaterThan(4.4)
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
 })
@@ -130,7 +131,7 @@ test('nada no catálogo: a tela oferece marcar um trecho e pedir a inclusão', a
   await page.getByRole('button', { name: 'Pedir para incluir' }).click()
   await page.getByRole('textbox').fill('apito')
   await page.getByRole('button', { name: 'Copiar pedido' }).click()
-  await expect(page.locator('.linhas .vai')).toHaveText(['0:00,0 Sem nome, pedido copiado'])
+  await expect(page.locator(SONS)).toHaveText(['Sem nome, pedido copiado 0:00,0'])
   await expect(page.getByRole('button', { name: /^Copiar nome|^Salvar/ })).toHaveCount(0)
 })
 
@@ -140,7 +141,7 @@ test('o vídeo termina, e tocar de novo recomeça', async ({ page }) => {
   // Durante a busca, a agulha mostra até onde ela chegou e não se mexe.
   await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   await page.getByRole('slider', { name: 'Posição no vídeo' }).press('End')
-  await page.getByRole('slider', { name: 'Posição no vídeo' }).press('ArrowUp')
+  await page.getByRole('slider', { name: 'Posição no vídeo' }).press('ArrowLeft')
   await page.getByRole('button', tocar).click()
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
   await expect(page.getByRole('button', tocar)).toBeVisible()
@@ -152,11 +153,11 @@ test('o vídeo termina, e tocar de novo recomeça', async ({ page }) => {
 test('trocar de vídeo no meio: vale o último, solto na tela', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
-  await expect(page.locator('.linhas .vai').first()).toBeVisible()
+  await expect(page.locator(SONS).first()).toBeVisible()
   await soltar(page, 'com-som.mp4')
   await soltar(page, 'com-som.webm')
   await expect(page.getByRole('heading', { name: 'com-som.webm' })).toBeVisible()
-  await expect(page.locator('.linhas .vai')).toHaveCount(0)
+  await expect(page.locator(SONS)).toHaveCount(0)
   await expect(page.locator('.palco video')).toHaveCount(1)
   await page.getByRole('button', tocar).click()
   await soltar(page, 'com-som.mp4')
@@ -247,10 +248,10 @@ test('acha os sons do vídeo no lugar certo, com nome e link, e os parecidos de 
   )
   await page.goto('/')
   await abrirVideo(page, video('sintetico.mp4'))
-  const linhas = page.locator('.linhas .vai')
+  const linhas = page.locator(SONS)
   await expect(page.getByText('Busca terminada')).toBeAttached()
   const achados = (await linhas.allTextContents()).map((texto) => {
-    const [, min, seg, dec, som] = texto.match(/^(\d+):(\d+),(\d)(?: Talvez)? Som ([A-D])$/)!
+    const [, som, min, seg, dec] = texto.match(/^(?:Talvez )?Som ([A-D]) (\d+):(\d+),(\d)$/)!
     return { em: Number(min) * 60 + Number(seg) + Number(dec) / 10, som }
   })
   for (const [i, [em, som]] of LUGARES.entries()) {
@@ -297,6 +298,7 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   expect([...new Set(nomes)].toSorted()).toEqual([
     expect.stringMatching(/^casar-[\w-]+\.wasm$/),
     expect.stringMatching(/^catalogo-[\w-]+\.qcat$/),
+    expect.stringMatching(/^tons-[\w-]+\.bin$/),
     expect.stringMatching(/^trabalhador-[\w-]+\.js$/),
   ])
   pedidos.length = 0
@@ -324,6 +326,7 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   const licencas = await (await page.request.get('/licencas.txt')).text()
   for (const parte of [
     'SIL OPEN FONT LICENSE',
+    'naipefoundry/gabarito',
     'Mozilla Public License',
     'Vanilagy/mediabunny',
     'https://soundbible.com',
