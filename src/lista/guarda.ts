@@ -55,9 +55,15 @@ export class Guarda {
       sons.some((s) => s.pagina === som.pagina) ? sons : sons.toSpliced(lugar, 0, som),
     )
 
-  /** Se a imagem não couber, o som continua guardado sem ela. */
+  /**
+   * Se a imagem não couber, o som continua guardado sem ela. Quando a lista já vale só nesta página,
+   * a imagem entra mesmo assim: ela ainda aparece e vai na lista baixada.
+   */
   porMiniatura = (pagina: string, miniatura: string) =>
-    this.#mudar((sons) => sons.map((s) => (s.pagina === pagina ? { ...s, miniatura } : s)), true)
+    this.#mudar(
+      (sons) => sons.map((s) => (s.pagina === pagina ? { ...s, miniatura } : s)),
+      !this.#soNestaPagina,
+    )
 
   /** Junta uma lista aberta. Se o navegador não tiver espaço para ela, nada muda. */
   juntar = (novos: SomSalvo[]) => this.#mudar((sons) => juntar(sons, novos), true)

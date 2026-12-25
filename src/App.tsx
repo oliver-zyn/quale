@@ -83,8 +83,8 @@ export function App({ busca, guarda }: Props) {
         if (resultado === 'guardou') dizer(`Salvo: ${nome}`)
         else avisar(NAO_GUARDOU[resultado])
         void midia.miniatura(instante + ATRASO_DA_MINIATURA).then((imagem) => {
-          if (!imagem || !guarda.tem(pagina) || resultado !== 'guardou') return
-          if (guarda.porMiniatura(pagina, imagem) !== 'guardou')
+          if (!imagem || !guarda.tem(pagina)) return
+          if (guarda.porMiniatura(pagina, imagem) === 'sem-espaco')
             avisar(`${nome} foi salvo sem a miniatura: o navegador está sem espaço`)
         })
       },
