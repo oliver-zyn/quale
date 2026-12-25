@@ -102,6 +102,22 @@ test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ p
   await expect(page.locator('.grupo img')).toHaveCount(1)
 })
 
+test('se o índice do vídeo não puder ser lido, quem decide é o navegador', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/mediabunny.js',
+    `export const [MP4, QTFF, WEBM, MATROSKA] = [1, 2, 3, 4]
+    export class BlobSource {}
+    export class Input {
+      async getPrimaryAudioTrack() { throw new Error('não entendi') }
+      dispose() {}
+    }`,
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
+})
+
 test('busca que falha no meio avisa e mantém o que achou', async ({ page }) => {
   await trocarModulo(
     page,

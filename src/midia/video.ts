@@ -1,4 +1,4 @@
-import { BlobSource, Input, MP4, QTFF, WEBM } from 'mediabunny'
+import { BlobSource, Input, MATROSKA, MP4, QTFF, WEBM } from 'mediabunny'
 import type { Audio } from '../busca/contrato.ts'
 import type { Midia } from './midia.ts'
 import { ALTURA, fazerMiniatura, LARGURA } from './miniatura.ts'
@@ -75,16 +75,19 @@ async function acharDuracao(video: HTMLVideoElement, sinal: AbortSignal) {
 /**
  * Em que segundo do vídeo a faixa de som começa. A leitura do áudio joga essa informação fora, e sem
  * ela a onda e os instantes da busca sairiam adiantados. Recusa cedo o vídeo sem faixa de som.
+ * Um índice que a biblioteca não entende conta como zero: quem decide se dá para ler é o navegador.
  */
 async function comecoDoSom(arquivo: File) {
-  const entrada = new Input({ source: new BlobSource(arquivo), formats: [MP4, QTFF, WEBM] })
+  // Matroska é o MKV, que às vezes vem com nome de MP4.
+  const formats = [MP4, QTFF, WEBM, MATROSKA]
+  const entrada = new Input({ source: new BlobSource(arquivo), formats })
   try {
     const faixa = await entrada.getPrimaryAudioTrack()
     if (!faixa) throw new ErroDeVideo('sem-audio')
     return Math.max(0, await faixa.getFirstTimestamp())
   } catch (e) {
     if (e instanceof ErroDeVideo) throw e
-    throw new ErroDeVideo('audio-ilegivel')
+    return 0
   } finally {
     entrada.dispose()
   }
