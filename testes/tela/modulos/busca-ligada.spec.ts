@@ -38,6 +38,8 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
       aoAchar({ nome: 'Ruim', pagina: 'javascript:alert(1)', instante: 1, certeza: 'certo' })`),
   )
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
+  await expect(page.getByText('não devia aparecer')).toHaveCount(0)
   await abrirVideo(page, video('com-som.mp4'))
   // O instante sai do áudio entregue à busca: a taxa e o começo estão certos.
   await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Apito', '0:04,0 Talvez Depois'])
