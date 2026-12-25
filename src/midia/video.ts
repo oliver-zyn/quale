@@ -6,13 +6,16 @@ import { barras, volumes } from './onda.ts'
 import { Tocador } from './tocador.ts'
 
 /**
- * O áudio inteiro passa pela memória para virar onda. Dez minutos usam uns 400 MB por um instante,
- * mais o tamanho do arquivo; uma hora passa de 4 GB, e o Chrome não lê arquivo de 2 GB ou mais.
+ * O áudio inteiro passa pela memória para virar onda. Cinco minutos usam uns 400 MB por um instante,
+ * mais o tamanho do arquivo.
  */
 export const LIMITE_MB = 500
-export const LIMITE_MINUTOS = 10
-/** A taxa que a busca usa. */
-const TAXA = 22_050
+export const LIMITE_MINUTOS = 5
+/**
+ * O dobro da taxa da busca, que lê as duas sem converter. Ao converter para 22.050 Hz, o Chrome tira
+ * até 5 dB acima de 8 kHz, onde estão muitos dos pontos que reconhecem um som.
+ */
+const TAXA = 44_100
 const EXTENSOES = /\.(mp4|m4v|mov|webm)$/i
 export const ACEITOS = 'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm'
 

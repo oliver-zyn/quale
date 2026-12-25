@@ -4,7 +4,8 @@ import { expect, test } from 'vitest'
 import type { SomAchado } from '../../src/busca/contrato.ts'
 import { barras, volumes } from '../../src/midia/onda.ts'
 import { espalhar } from '../../src/telas/posicoes.ts'
-import { ajustarTrecho, doAchado } from '../../src/telas/sons.ts'
+import type { SomNaTela } from '../../src/telas/sons.ts'
+import { ajustarTrecho, atualizar, doAchado } from '../../src/telas/sons.ts'
 import { textoDoPedido } from '../../src/util/pedido.ts'
 import { simples, tempo, tempoCurto } from '../../src/util/texto.ts'
 
@@ -60,6 +61,7 @@ test('o trecho fica dentro do vídeo, em ordem e com pelo menos 0,3 s', () => {
 
 test('som da busca sem link https não entra na tela', () => {
   const achado: SomAchado = {
+    id: '1',
     nome: 'x',
     pagina: 'javascript:alert(1)',
     instante: 1,
@@ -68,6 +70,26 @@ test('som da busca sem link https não entra na tela', () => {
   expect(doAchado(achado)).toBeNull()
   expect(doAchado({ ...achado, nome: ' ', pagina: 'https://a.b/' })).toBeNull()
   expect(doAchado({ ...achado, pagina: 'https://a.b/' })).toMatchObject({ estado: 'certo' })
+})
+
+test('a lista nova da busca não desfaz o que a pessoa decidiu', () => {
+  const achado = (id: string, instante: number): SomAchado => ({
+    id,
+    nome: `Som ${id}`,
+    pagina: `https://a.b/${id}`,
+    instante,
+    certeza: 'talvez',
+  })
+  const [a, b, c] = [achado('a', 3), achado('b', 1), achado('c', 2)]
+  const primeira = atualizar([], [a, b])
+  expect(primeira.map((s) => s.id)).toEqual(['b', 'a'])
+  const confirmado: SomNaTela = { ...doAchado(a)!, estado: 'certo', decidido: true }
+  const marca: SomNaTela = { id: 's1', instante: 5, estado: 'semnome', trecho: { ini: 5, fim: 6 } }
+  // O "b" deu lugar ao "c", que casou melhor.
+  const segunda = atualizar([primeira[0]!, confirmado, marca], [a, c])
+  expect(segunda).toEqual([doAchado(c), confirmado, marca])
+  // Nem outro nome para o mesmo som.
+  expect(atualizar([confirmado], [achado('d', 3.1)])).toEqual([confirmado])
 })
 
 test('o pedido leva o vídeo, o trecho e a descrição', () => {

@@ -4,11 +4,13 @@ import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { DESCRICAO, ENDERECO, NOME } from './src/site.ts'
 
-// Sem connect-src: nem por engano o site consegue mandar algo para fora. blob: é o vídeo aberto;
-// data: são as miniaturas. Quando a busca precisar ler o catálogo, basta connect-src 'self'.
+// Nem por engano o site consegue mandar algo para fora: connect-src só alcança o próprio site, de onde
+// vem a lista de sons. blob: é o vídeo aberto; data: são as miniaturas; wasm-unsafe-eval deixa abrir o
+// WebAssembly da busca, e não o eval do JavaScript.
 const POLITICA = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "connect-src 'self'",
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self' data:",
@@ -17,6 +19,9 @@ const POLITICA = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ')
+
+// O mesmo cabeçalho do servidor de verdade, para o site pronto ser testado com ele.
+const cabecalho = readFileSync('sws.toml', 'utf8').match(/Content-Security-Policy = "([^"]+)"/)![1]!
 
 const dadosDoSite: Plugin = {
   name: 'dados-do-site',
@@ -47,6 +52,12 @@ const LICENCAS = [
   ['React', 'https://github.com/facebook/react', 'node_modules/react/LICENSE'],
 ] as const
 
+const CATALOGO = `Catálogo de sons
+Os nomes e os endereços são das páginas de https://www.myinstants.com e https://soundbible.com, onde
+cada som pode ser ouvido. O site não leva áudio nenhum: só medidas do espectro de cada som. Os sons
+são de quem os fez.
+`
+
 const licencas: Plugin = {
   name: 'licencas',
   apply: 'build',
@@ -58,7 +69,7 @@ const licencas: Plugin = {
     this.emitFile({
       type: 'asset',
       fileName: 'licencas.txt',
-      source: partes.join(`\n${'='.repeat(72)}\n\n`),
+      source: [...partes, CATALOGO].join(`\n${'='.repeat(72)}\n\n`),
     })
   },
 }
@@ -70,5 +81,6 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
   },
+  preview: { headers: { 'Content-Security-Policy': cabecalho } },
   test: { include: ['testes/unidade/**/*.test.ts'] },
 })

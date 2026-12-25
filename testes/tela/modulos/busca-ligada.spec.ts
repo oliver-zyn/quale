@@ -3,9 +3,11 @@ import { expect, test } from '@playwright/test'
 import {
   abrirExemplo,
   abrirVideo,
+  arrastar,
   conferirLarguras,
   LARGURAS,
   mudarTamanho,
+  posicao,
   video,
 } from '../../apoio/tela.ts'
 
@@ -16,10 +18,15 @@ const trocarModulo = (page: Page, modulo: string, codigo: string) =>
   )
 
 const buscaFalsa = (procurar: string) => `
+  import { ErroAoBaixar } from '/src/busca/contrato.ts'
+  const som = (nome, instante, certeza = 'certo') =>
+    ({ id: nome, nome, pagina: 'https://a.b/' + nome.toLowerCase(), instante, certeza })
+  // Para o teste mandar na busca que está correndo.
+  const esperar = (nome) => new Promise((r) => { window[nome] = r })
   export const FRASE_SEM_BUSCA = 'não devia aparecer'
   export const BUSCA = {
     async procurar(audio, { sinal, aoAndar, aoAchar }) { ${procurar} },
-    async candidatos(audio, trecho) {
+    async candidatos(audio, trecho, sinal, aoAchar) {
       return Array.from({ length: 9 }, (_, i) => ({ nome: 'Parecido ' + i, pagina: 'https://a.b/' + i }))
     },
   }`
@@ -31,17 +38,22 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
     page,
     '/src/busca/ligada.ts',
     buscaFalsa(`
+      // A 22.050 Hz o Chrome já teria tirado os agudos.
+      if (audio.taxa !== 44100) throw new Error('taxa')
       const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.3) / audio.taxa
       aoAndar(0.5)
-      aoAchar({ nome: 'Depois', pagina: 'https://a.b/depois', instante: 4, certeza: 'talvez' })
-      aoAchar({ nome: 'Apito', pagina: 'https://a.b/apito', instante: pico, certeza: 'certo' })
-      aoAchar({ nome: 'Ruim', pagina: 'javascript:alert(1)', instante: 1, certeza: 'certo' })`),
+      aoAchar([som('Antes', 4)])
+      aoAchar([
+        som('Depois', 4, 'talvez'),
+        som('Apito', pico),
+        { ...som('Ruim', 1), pagina: 'javascript:alert(1)' },
+      ])`),
   )
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
   await abrirVideo(page, video('com-som.mp4'))
-  // O instante sai do áudio entregue à busca: a taxa e o começo estão certos.
+  // O instante sai do áudio entregue à busca: o começo está certo.
   await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Apito', '0:04,0 Talvez Depois'])
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
 
@@ -66,8 +78,7 @@ test('a miniatura é do instante do som, e o som de um canal só chega à busca'
     '/src/busca/ligada.ts',
     buscaFalsa(`
       const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.2) / audio.taxa
-      aoAchar({ nome: 'Azul', pagina: 'https://a.b/azul', instante: pico, certeza: 'certo' })
-      aoAchar({ nome: 'Vermelho', pagina: 'https://a.b/vermelho', instante: 1, certeza: 'certo' })`),
+      aoAchar([som('Azul', pico), som('Vermelho', 1)])`),
   )
   await page.goto('/')
   await abrirVideo(page, video('canal-direito.mp4'))
@@ -91,9 +102,7 @@ test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ p
   await trocarModulo(
     page,
     '/src/busca/ligada.ts',
-    buscaFalsa(
-      "aoAchar({ nome: 'Apito', pagina: 'https://a.b/apito', instante: 2, certeza: 'certo' })",
-    ),
+    buscaFalsa("aoAchar([som('Apito', 2)])"),
   )
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
@@ -125,7 +134,7 @@ test('busca que falha no meio avisa e mantém o que achou', async ({ page }) => 
     page,
     '/src/busca/ligada.ts',
     buscaFalsa(`
-      aoAchar({ nome: 'Apito', pagina: 'https://a.b/apito', instante: 2, certeza: 'certo' })
+      aoAchar([som('Apito', 2)])
       throw new Error('parou')`),
   )
   await page.goto('/')
@@ -133,6 +142,108 @@ test('busca que falha no meio avisa e mantém o que achou', async ({ page }) => 
   await expect(page.locator('.aviso')).toContainText('A busca parou antes do fim')
   await expect(page.locator('.linhas .vai')).toHaveCount(1)
 })
+
+test('sem a lista de sons, a tela explica e dá para tentar de novo', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      window.vezes = (window.vezes ?? 0) + 1
+      if (window.vezes === 1) throw new ErroAoBaixar()
+      if (window.vezes === 2) throw new Error('parou')
+      aoAchar([som('Apito', 2)])`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('heading', { name: 'Não deu para baixar a lista' })).toBeVisible()
+  await conferirLarguras(page)
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('heading', { name: 'A busca parou antes do fim' })).toBeVisible()
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Apito'])
+  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
+})
+
+test('durante a busca dá para confirmar um som e marcar um trecho', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      aoAndar(0.4)
+      aoAchar([som('Apito', 2, 'talvez'), som('Buzina', 4, 'talvez')])
+      await esperar('seguir')
+      aoAndar(0.8)
+      aoAchar([som('Apito', 2, 'talvez'), som('Sino', 4.1, 'talvez')])
+      await esperar('acabar')`).replace(
+      'async candidatos(audio, trecho, sinal, aoAchar) {',
+      `async candidatos(audio, trecho, sinal, aoAchar) {
+        await esperar('achar')
+        aoAchar([{ nome: 'Primeiro', pagina: 'https://a.b/primeiro' }])
+        await esperar('comparar')`,
+    ),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  const chamar = (nome: string) =>
+    page.evaluate((n) => (window as unknown as Record<string, () => void>)[n]!(), nome)
+  await page.getByRole('button', { name: 'É este: Apito' }).click()
+  await chamar('seguir')
+  const linhas = page.locator('.linhas .vai')
+  await expect(linhas).toHaveText(['0:02,0 Apito', '0:04,1 Talvez Sino'])
+
+  await arrastar(page, 1.8, 2.6, 6)
+  await expect(page.getByRole('heading', { name: 'Que som é este?' })).toBeFocused()
+  const falta = page.getByText('A busca ainda corre. No fim dela, a lista fica completa.')
+  await expect(falta).toBeVisible()
+  await chamar('achar')
+  await expect(page.locator('.cands .nome')).toHaveText(['Primeiro'])
+  await expect(falta).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveText('Procurando, 80%')
+  await conferirLarguras(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // O fim da busca não para o trecho que está tocando nem tira o foco de onde está.
+  const ouvir = page.getByRole('button', { name: 'Ouvir o trecho' })
+  await ouvir.click()
+  await chamar('acabar')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(ouvir).toBeFocused()
+  await expect.poll(() => posicao(page)).toBeCloseTo(2.6, 1)
+  await chamar('comparar')
+  await expect(page.locator('.cands li')).toHaveCount(5)
+  await expect(falta).toHaveCount(0)
+})
+
+for (const [saida, sair] of [
+  ['voltar do navegador', (page: Page) => page.goBack()],
+  ['cancelar', (page: Page) => page.getByRole('button', { name: 'Cancelar' }).click()],
+] as const)
+  test(`${saida} no meio larga a busca, e nada dela aparece no vídeo seguinte`, async ({
+    page,
+  }) => {
+    await trocarModulo(
+      page,
+      '/src/busca/ligada.ts',
+      buscaFalsa(`
+        window.sinais = [...(window.sinais ?? []), sinal]
+        const vez = window.sinais.length
+        if (vez === 1) await esperar('seguir')
+        aoAchar([som('Do video ' + vez, 2)])`),
+    )
+    await page.goto('/')
+    await abrirVideo(page, video('com-som.mp4'))
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await sair(page)
+    await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
+    const cancelada = () =>
+      page.evaluate(
+        () => (window as unknown as { sinais: AbortSignal[] }).sinais.map((s) => s.aborted)[0],
+      )
+    await expect.poll(cancelada).toBe(true)
+    await abrirVideo(page, video('com-som.webm'))
+    await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Do video 2'])
+    await page.evaluate(() => (window as unknown as { seguir(): void }).seguir())
+    await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Do video 2'])
+  })
 
 test('nenhum som achado', async ({ page }) => {
   await trocarModulo(page, '/src/busca/ligada.ts', buscaFalsa(''))

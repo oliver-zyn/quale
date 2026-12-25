@@ -1,7 +1,7 @@
 import type { Busca } from './contrato.ts'
+import { criarBusca } from './navegador.ts'
 
-// O único lugar que sabe que a busca nos vídeos da pessoa ainda não existe. Para ligar, exporte
-// aqui a versão de verdade; a frase abaixo deixa de aparecer sozinha. Tire também o noindex do
-// index.html, para o site aparecer nos buscadores.
-export const BUSCA: Busca | null = null
+// O único lugar que escolhe a busca dos vídeos da pessoa. Com null, o site segue abrindo, tocando e
+// marcando trechos, e a tela mostra a frase abaixo.
+export const BUSCA: Busca | null = criarBusca()
 export const FRASE_SEM_BUSCA = 'A busca de sons ainda não está ligada.'

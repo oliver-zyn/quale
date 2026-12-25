@@ -14,32 +14,40 @@ import type { TrechoMarcado } from './useSessao.ts'
 
 type Candidatos = SomDoCatalogo[] | 'comparando' | 'falhou'
 
-function useCandidatos(busca: Busca | null, midia: Midia, trecho: TrechoMarcado): Candidatos {
+function useCandidatos(busca: Busca | null, midia: Midia, trecho: TrechoMarcado) {
   const [candidatos, setCandidatos] = useState<Candidatos>('comparando')
+  const [faltam, setFaltam] = useState(true)
   const { solto } = trecho
   useEffect(() => {
     if (!busca || !solto) return
     const controle = new AbortController()
     const { signal } = controle
-    busca.candidatos(midia.audio, solto, signal).then(
-      (achados) => {
-        if (signal.aborted) return
-        const servem = achados.map(somSeguro).filter((s) => s !== null)
-        setCandidatos(servem.slice(0, MAXIMO_DE_CANDIDATOS))
-      },
-      () => {
-        if (!signal.aborted) setCandidatos('falhou')
-      },
-    )
+    const mostrar = (achados: SomDoCatalogo[], faltam: boolean) => {
+      const servem = achados.map(somSeguro).filter((s) => s !== null)
+      if (signal.aborted || (faltam && !servem.length)) return
+      setCandidatos(servem.slice(0, MAXIMO_DE_CANDIDATOS))
+      setFaltam(faltam)
+    }
+    setFaltam(true)
+    busca
+      .candidatos(midia.audio, solto, signal, (achados) => mostrar(achados, true))
+      .then(
+        (achados) => mostrar(achados, false),
+        () => {
+          if (!signal.aborted) setCandidatos('falhou')
+        },
+      )
     return () => controle.abort()
   }, [busca, midia, solto])
-  return candidatos
+  return { candidatos, faltam }
 }
 
 interface Props {
   midia: Midia
   busca: Busca | null
   trecho: TrechoMarcado
+  /** A busca no vídeo ainda corre. */
+  procurando: boolean
   /** O nome que a pessoa já disse que não é. */
   recusado: string | undefined
   aoFechar: () => void
@@ -49,11 +57,11 @@ interface Props {
 
 /** A pergunta sobre o trecho marcado. Fica no lugar da lista de nomes. */
 export function PainelDoTrecho(props: Props) {
-  const { midia, busca, trecho, recusado, aoFechar, aoEscolher, aoPedir } = props
+  const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir } = props
   const [pedindo, setPedindo] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const secao = useRef<HTMLElement>(null)
-  const candidatos = useCandidatos(busca, midia, trecho)
+  const { candidatos, faltam } = useCandidatos(busca, midia, trecho)
   const lista = Array.isArray(candidatos) ? candidatos.filter((c) => c.nome !== recusado) : []
   const nada = Array.isArray(candidatos) && !lista.length
 
@@ -111,6 +119,9 @@ export function PainelDoTrecho(props: Props) {
         />
       ) : (
         <>
+          {procurando && faltam && candidatos !== 'falhou' && (
+            <p>A busca ainda corre. No fim dela, a lista fica completa.</p>
+          )}
           {candidatos === 'falhou' && <p>Não deu para comparar. Mexa nas pontas para repetir.</p>}
           {nada && <p>Ajuste as pontas para pegar só o som, ou peça para incluir.</p>}
           {lista.length > 0 && (

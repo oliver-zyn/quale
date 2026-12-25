@@ -17,5 +17,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "testes", "*.config.ts"]
+  "include": ["src", "testes", "*.config.ts"],
+  "exclude": ["**/*.as.ts"]
 }

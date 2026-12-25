@@ -15,6 +15,7 @@ import type { Item } from './Partitura.tsx'
 import { Partitura } from './Partitura.tsx'
 import type { SomComNome, SomNaTela } from './sons.ts'
 import type { Sessao, VideoAberto } from './useSessao.ts'
+import { presa } from './useSessao.ts'
 
 export interface Salvos {
   tem: (pagina: string) => boolean
@@ -28,10 +29,10 @@ interface Props {
 }
 
 export function TelaDoVideo({ video, sessao, salvos }: Props) {
-  const { midia, busca, andamento, sons, trecho } = video
+  const { midia, busca, andamento, falha, sons, trecho } = video
   const { tocador } = midia
   const { marcarAqui, fecharTrecho, moverTrecho, soltarTrecho, resolver, verParecidos } = sessao
-  const { confirmar, apagarMarca } = sessao
+  const { confirmar, apagarMarca, tentarDeNovo } = sessao
   const procurando = andamento != null
   const solto = trecho?.solto ?? null
   // Enquanto a pessoa arrasta, a lista não muda.
@@ -62,6 +63,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
               midia={midia}
               busca={busca}
               trecho={marcado}
+              procurando={procurando}
               recusado={recusado && 'nome' in recusado ? recusado.nome : undefined}
               aoFechar={fecharTrecho}
               aoEscolher={resolver}
@@ -72,7 +74,11 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
       ]
     }
     if (!procurando && !sons.length) {
-      const conteudo = <SemSons ligada={!!busca} aoMarcar={marcarAqui} />
+      const conteudo = falha ? (
+        <Falhou falha={falha} aoTentar={tentarDeNovo} />
+      ) : (
+        <SemSons ligada={!!busca} aoMarcar={marcarAqui} />
+      )
       return [{ id: 'sem-sons', instante: 0, tipo: 'sem-fio', classe: '', fio: '', conteudo }]
     }
     return sons.map((som) => ({
@@ -111,6 +117,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
     marcado,
     sons,
     procurando,
+    falha,
     busca,
     midia,
     tocador,
@@ -118,6 +125,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
     fecharTrecho,
     resolver,
     marcarAqui,
+    tentarDeNovo,
     verParecidos,
     confirmar,
     apagarMarca,
@@ -127,6 +135,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
   const classes = [
     'folha',
     procurando && 'procurando',
+    presa(video) && 'presa',
     solto && 'marcando',
     !sons.length && 'sem-sons',
   ]
@@ -169,6 +178,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
             <Margem
               midia={midia}
               andamento={andamento}
+              presa={presa(video)}
               trecho={trecho}
               aoMover={moverTrecho}
               aoSoltar={soltarTrecho}
@@ -214,6 +224,26 @@ function SemSons({ ligada, aoMarcar }: { ligada: boolean; aoMarcar: () => void }
     </div>
   )
 }
+
+interface PropsDaFalha {
+  falha: 'baixar' | 'parou'
+  aoTentar: () => void
+}
+const Falhou = ({ falha, aoTentar }: PropsDaFalha) => (
+  <div className="vazio">
+    <h2 className="nome">
+      {falha === 'baixar' ? 'Não deu para baixar a lista de sons' : 'A busca parou antes do fim'}
+    </h2>
+    <p>
+      {falha === 'baixar'
+        ? 'Confira a internet e tente de novo. Se não der, recarregue a página e abra o vídeo.'
+        : 'O vídeo continua aberto: dá para procurar de novo.'}
+    </p>
+    <Botao className="cheio" onClick={aoTentar}>
+      Tentar de novo
+    </Botao>
+  </div>
+)
 
 interface PropsDaLinha {
   som: SomNaTela
@@ -344,10 +374,10 @@ function useAtalhos(tocador: Tocador, procurando: boolean, sessao: Sessao) {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return fecharTrecho()
       const alvo = e.target as Element
-      if (e.repeat || procurando || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       if (alvo.closest('input, textarea')) return
       // Espaço toca e pausa como num editor; nos nomes, quem leva até o som é o Enter.
-      if (e.key === ' ' && (!alvo.closest('button, a') || alvo.closest('.vai'))) {
+      if (e.key === ' ' && !procurando && (!alvo.closest('button, a') || alvo.closest('.vai'))) {
         e.preventDefault()
         tocador.alternar()
       }
@@ -382,7 +412,7 @@ function useFocoDepois(raiz: Raiz, procurando: boolean, trecho: string | null) {
   useEffect(() => {
     const { procurando: procurava, trecho: tinha } = antes.current
     antes.current = { procurando, trecho }
-    if (procurava && !procurando) alvo.current = '[data-tocar]'
+    if (procurava && !procurando && !trecho) alvo.current = '[data-tocar]'
     if (tinha && !trecho) alvo.current = '.linha.atual .vai, [data-marcar]'
     if (!alvo.current) return
     const foco = document.activeElement

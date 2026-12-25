@@ -1,4 +1,4 @@
-import type { Busca } from '../busca/contrato.ts'
+import type { Busca, SomAchado } from '../busca/contrato.ts'
 import { MAXIMO_DE_CANDIDATOS } from '../busca/contrato.ts'
 import type { Roteiro } from './roteiro.ts'
 
@@ -11,14 +11,17 @@ export function buscaDeExemplo(roteiro: Roteiro): Busca {
         const demora = 4200 + duracao * 45
         const comeco = performance.now()
         const faltam = roteiro.eventos.filter((e) => e.som)
+        const achados: SomAchado[] = []
         let quadro = 0
         const passo = () => {
           const fracao = Math.min(1, (performance.now() - comeco) / demora)
           aoAndar(fracao)
+          const antes = achados.length
           while (faltam[0] && (faltam[0].t + 0.3 <= fracao * duracao || fracao === 1)) {
             const { t, som, certeza } = faltam.shift()!
-            aoAchar({ ...som!, instante: t, certeza: certeza ?? 'certo' })
+            achados.push({ ...som!, id: `${t}`, instante: t, certeza: certeza ?? 'certo' })
           }
+          if (achados.length > antes) aoAchar([...achados])
           if (fracao === 1) resolver()
           else quadro = requestAnimationFrame(passo)
         }

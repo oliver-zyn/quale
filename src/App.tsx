@@ -42,6 +42,14 @@ export function App({ busca, guarda }: Props) {
     if (rota !== pedida) irPara(rota, true)
   }, [rota, pedida])
 
+  // O botão de voltar do navegador também larga a busca: do início não há como chegar até ela.
+  const { cancelar } = sessao
+  const anterior = useRef(rota)
+  useEffect(() => {
+    if (rota === 'inicio' && anterior.current !== rota && procurando) cancelar()
+    anterior.current = rota
+  }, [rota, procurando, cancelar])
+
   const tela = useRef<HTMLElement>(null)
   const primeira = useRef(true)
   useEffect(() => {
