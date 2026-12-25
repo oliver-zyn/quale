@@ -2,8 +2,9 @@ import './inicio.css'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { ACEITOS, LIMITE_MB, LIMITE_MINUTOS, type MotivoDaRecusa } from '../midia/video.ts'
 import { Botao } from '../pecas/Botoes.tsx'
-import { meioDaBarra, Onda, PASSO_DA_ONDA } from '../pecas/Onda.tsx'
+import { meioDaBarra, Onda, passoDaOnda } from '../pecas/Onda.tsx'
 import { DESCRICAO } from '../site.ts'
+import { medida } from '../util/medida.ts'
 import { MEIO_DA_LETRA, primeiraLinha } from './medidas.ts'
 import type { Recusa } from './useSessao.ts'
 
@@ -34,14 +35,16 @@ const RECUSAS: Record<MotivoDaRecusa, (arquivo: string) => [titulo: string, text
   ],
 }
 
-/** Um chiado baixo com um pico na altura `pico`, de onde sai o fio até a pergunta. */
-const ondaDeAbertura = (pico: number) => (n: number) =>
-  Float32Array.from({ length: n }, (_, i) => {
+/** Um chiado baixo com um pico na barra `pico`, de onde sai o fio até a pergunta. */
+const ondaDeAbertura = (pico: number, n: number) => {
+  const passo = passoDaOnda()
+  return Float32Array.from({ length: n }, (_, i) => {
     const r = Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1)
-    const d = i * PASSO_DA_ONDA - pico
+    const d = (i - pico) * passo
     const chiado = 0.08 + 0.16 * r * (0.6 + 0.4 * Math.sin(i * 0.11))
-    return Math.max(chiado, d > -PASSO_DA_ONDA ? (0.94 - 0.2 * r) * Math.exp(-d / 34) : 0)
+    return Math.max(chiado, d > -passo ? (0.94 - 0.2 * r) * Math.exp(-d / 34) : 0)
   })
+}
 const ondaMuda = (n: number) => new Float32Array(n)
 
 interface Props {
@@ -61,7 +64,7 @@ export function Inicio({ recusa, aoEscolher, aoVerExemplo }: Props) {
       const linha = primeiraLinha(titulo.current!)
       const topo = roteiro.current!.getBoundingClientRect().top
       const y = linha.top - topo + linha.height * MEIO_DA_LETRA
-      setPico(Math.round(y / PASSO_DA_ONDA))
+      setPico(Math.round(y / passoDaOnda()))
       setLargura(
         titulo.current!.getBoundingClientRect().left -
           roteiro.current!.getBoundingClientRect().left,
@@ -73,7 +76,7 @@ export function Inicio({ recusa, aoEscolher, aoVerExemplo }: Props) {
     return () => tamanho.disconnect()
   }, [recusa])
   const picos = useCallback(
-    (n: number) => (recusa ? ondaMuda(n) : ondaDeAbertura(pico * PASSO_DA_ONDA)(n)),
+    (n: number) => (recusa ? ondaMuda(n) : ondaDeAbertura(pico, n)),
     [recusa, pico],
   )
   const [frase, texto] = recusa
@@ -88,7 +91,10 @@ export function Inicio({ recusa, aoEscolher, aoVerExemplo }: Props) {
         </div>
         {!recusa && (
           <svg className="fios" aria-hidden="true">
-            <path className="atual" d={`M0 ${meioDaBarra(pico)}H${Math.max(0, largura - 16)}`} />
+            <path
+              className="atual"
+              d={`M0 ${meioDaBarra(pico)}H${Math.max(0, largura - medida('--vao-do-fio'))}`}
+            />
           </svg>
         )}
         <div className="fala" role={recusa ? 'alert' : undefined}>

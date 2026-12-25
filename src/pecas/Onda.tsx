@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
+import { medida } from '../util/medida.ts'
 
-/** Uma barra a cada 4 px. */
-export const PASSO_DA_ONDA = 4
-const GROSSURA = 1.5
+/** Distância entre uma barra e a seguinte. */
+export const passoDaOnda = () => medida('--passo-da-onda')
 
 /** Onde fica o meio da barra `i`, em px. */
-export const meioDaBarra = (i: number) => i * PASSO_DA_ONDA + GROSSURA / 2
+export const meioDaBarra = (i: number) => i * passoDaOnda() + medida('--traco') / 2
 
 /** A onda deitada na margem: o tempo desce, e cada barra vai do silêncio, à esquerda, ao pico. */
 export function Onda({ picos }: { picos: (n: number) => Float32Array }) {
@@ -21,8 +21,11 @@ export function Onda({ picos }: { picos: (n: number) => Float32Array }) {
       canvas.height = Math.round(a * densidade)
       c.scale(densidade, densidade)
       c.fillStyle = getComputedStyle(canvas).color
-      picos(Math.floor(a / PASSO_DA_ONDA)).forEach((p, i) =>
-        c.fillRect(0, i * PASSO_DA_ONDA, Math.max(2, p * l), GROSSURA),
+      const passo = passoDaOnda()
+      const grossura = medida('--traco')
+      const minimo = medida('--traco-medio')
+      picos(Math.floor(a / passo)).forEach((p, i) =>
+        c.fillRect(0, i * passo, Math.max(minimo, p * l), grossura),
       )
     }
     pintar()

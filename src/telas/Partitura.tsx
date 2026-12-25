@@ -1,7 +1,8 @@
 import type { KeyboardEvent, ReactElement } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Midia } from '../midia/midia.ts'
-import { meioDaBarra, PASSO_DA_ONDA } from '../pecas/Onda.tsx'
+import { meioDaBarra, passoDaOnda } from '../pecas/Onda.tsx'
+import { medida } from '../util/medida.ts'
 import { prende } from '../util/numeros.ts'
 import { MEIO_DA_LETRA, primeiraLinha, telaPequena } from './medidas.ts'
 import { espalhar } from './posicoes.ts'
@@ -25,17 +26,12 @@ interface Desenho {
 }
 const VAZIO: Desenho = { onda: 0, altura: 0, topos: [], fios: [] }
 const FOLGA_ENTRE_LINHAS = 1.06
-/** Espaço entre o fim do fio e o texto. */
-const VAO_DO_FIO = 14
 
 /** Sai da raiz da barra, para o pico e o fio serem uma linha só, e termina no nome. */
 const curva = (x0: number, x1: number, y1: number, x2: number, y2: number) => {
   const vao = x2 - x1
   return `M${x0} ${y1}H${x1}C${x1 + vao * 0.55} ${y1} ${x1 + vao * 0.45} ${y2} ${x2} ${y2}`
 }
-
-const medida = (nome: string) =>
-  parseFloat(getComputedStyle(document.documentElement).getPropertyValue(nome))
 
 interface Props {
   midia: Midia
@@ -56,14 +52,13 @@ export function Partitura({ midia, itens, quantos, atual, margem }: Props) {
 
   useLayoutEffect(() => {
     const arrumar = () => {
+      const passo = passoDaOnda()
       const linhas = [...lista.current!.children] as HTMLElement[]
       const topo = ref.current!.getBoundingClientRect().top + window.scrollY
       // No celular a página rola de qualquer jeito: encher a janela só afastaria os picos.
       const livre = telaPequena() ? 0 : window.innerHeight - topo - medida('--pe')
       const nomes = quantos * medida('--alt-linha') * FOLGA_ENTRE_LINHAS
-      const onda =
-        Math.ceil(Math.max(medida('--alt-onda-minima'), livre, nomes) / PASSO_DA_ONDA) *
-        PASSO_DA_ONDA
+      const onda = Math.ceil(Math.max(medida('--alt-onda-minima'), livre, nomes) / passo) * passo
       const noPixel = (t: number) => (t / duracao) * onda
       const alturas = linhas.map((l) => l.offsetHeight)
       const altura = Math.max(
@@ -81,16 +76,22 @@ export function Partitura({ midia, itens, quantos, atual, margem }: Props) {
       const topos = espalhar(centros, alturas, altura)
       const largura = fios.current!.clientWidth
       const daOnda = fios.current!.previousElementSibling!.clientWidth
-      const n = onda / PASSO_DA_ONDA
+      const n = onda / passo
       const picos = midia.picos(n)
       const novos = itens.flatMap((item, i) => {
         if (item.tipo === 'sem-fio') return []
-        const barra = prende(Math.floor(noPixel(item.instante) / PASSO_DA_ONDA), 0, n - 1)
+        const barra = prende(Math.floor(noPixel(item.instante) / passo), 0, n - 1)
         // O fio nasce na barra mais alta em volta do instante; o do trecho, no meio da marca.
         const alta = (picos[barra + 1] ?? 0) > picos[barra]! ? barra + 1 : barra
         const [x0, x1, b] =
           item.tipo === 'som' ? [0, picos[alta]! * daOnda, alta] : [daOnda, daOnda, barra]
-        const d = curva(x0, x1, meioDaBarra(b), largura - VAO_DO_FIO, topos[i]! + meios[i]!)
+        const d = curva(
+          x0,
+          x1,
+          meioDaBarra(b),
+          largura - medida('--vao-do-fio'),
+          topos[i]! + meios[i]!,
+        )
         return [{ id: item.id, fio: item.fio, d }]
       })
       setDesenho({ onda, altura, topos, fios: novos })
