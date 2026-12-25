@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { abrirLista, baixarLista } from '../lista/arquivo.ts'
 import type { Guarda } from '../lista/guarda.ts'
 import type { Leitura, SomSalvo } from '../lista/sons.ts'
+import { MAXIMO_DE_SONS } from '../lista/sons.ts'
 import { AbrirPagina, Botao, CopiarNome, Salvar } from '../pecas/Botoes.tsx'
-import { avisar } from '../util/avisos.ts'
+import { avisar, focarDesfazer } from '../util/avisos.ts'
 import { plural, simples } from '../util/texto.ts'
 
 const RECUSAS: Record<Extract<Leitura, { ok: false }>['motivo'], string> = {
@@ -35,8 +36,13 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
       return
     }
     const antes = guarda.sons().length
-    if (!guarda.juntar(lida.sons)) {
-      setRecusa('O navegador não deixou guardar essa lista. A sua continua como estava.')
+    const resultado = guarda.juntar(lida.sons)
+    if (resultado !== 'guardou') {
+      setRecusa(
+        resultado === 'cheia'
+          ? `Com esse arquivo, a lista passaria de ${MAXIMO_DE_SONS} sons. A sua continua como estava.`
+          : 'O navegador não deixou guardar essa lista. A sua continua como estava.',
+      )
       return
     }
     const novos = guarda.sons().length - antes
@@ -114,7 +120,7 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
                         salvo
                         aoMudar={() => {
                           aoTirar(som)
-                          titulo.current?.focus({ preventScroll: true })
+                          if (!focarDesfazer()) titulo.current?.focus({ preventScroll: true })
                         }}
                       />
                     </div>

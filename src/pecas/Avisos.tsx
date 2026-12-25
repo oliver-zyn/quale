@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { assinarAvisos, avisoAtual, faladoAtual, fecharAviso } from '../util/avisos.ts'
 
 export function Avisos() {
@@ -6,6 +6,16 @@ export function Avisos() {
   const falado = useSyncExternalStore(assinarAvisos, faladoAtual)
   // Não some debaixo do mouse nem do foco do teclado.
   const [parado, setParado] = useState(false)
+  const desfazer = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (aviso?.comFoco) desfazer.current?.focus()
+  }, [aviso])
+  // O aviso some com o foco dentro: sem isto, o teclado voltaria ao começo da página.
+  const fechar = () => {
+    if (desfazer.current === document.activeElement)
+      document.querySelector('main')?.focus({ preventScroll: true })
+    fecharAviso()
+  }
   useEffect(() => {
     if (!aviso) return setParado(false)
     if (parado) return
@@ -21,14 +31,18 @@ export function Avisos() {
           onPointerLeave={() => setParado(false)}
           onFocus={() => setParado(true)}
           onBlur={() => setParado(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') fechar()
+          }}
         >
           <span>{aviso.texto}</span>
           {aviso.desfazer && (
             <button
+              ref={desfazer}
               type="button"
               onClick={() => {
                 aviso.desfazer?.()
-                fecharAviso()
+                fechar()
               }}
             >
               Desfazer

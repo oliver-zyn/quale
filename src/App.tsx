@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Busca } from './busca/contrato.ts'
-import type { Guarda } from './lista/guarda.ts'
+import type { Guarda, Resultado } from './lista/guarda.ts'
 import type { SomSalvo } from './lista/sons.ts'
+import { MAXIMO_DE_SONS } from './lista/sons.ts'
 import { Avisos } from './pecas/Avisos.tsx'
 import { Botao } from './pecas/Botoes.tsx'
 import { NOME } from './site.ts'
@@ -15,7 +16,11 @@ import { irPara, useRota } from './util/rota.ts'
 
 /** Alguns sons começam um pouco antes de a cena mostrar o que houve. */
 const ATRASO_DA_MINIATURA = 0.15
-const SEM_ESPACO = 'O navegador não deixou guardar. Os sons somem ao fechar a página'
+const NAO_GUARDOU: Record<Exclude<Resultado, 'guardou'>, string> = {
+  'so-na-pagina': 'O navegador não deixou guardar. Os sons somem ao fechar a página',
+  'sem-espaco': 'O navegador está sem espaço',
+  cheia: `A lista chegou a ${MAXIMO_DE_SONS} sons. Tire algum para salvar outro`,
+}
 
 interface Props {
   /** A busca nos vídeos da pessoa, ou null enquanto ela não existe. */
@@ -56,9 +61,10 @@ export function App({ busca, guarda }: Props) {
       const lugar = guarda.sons().findIndex((s) => s.pagina === som.pagina)
       const salvo = guarda.sons()[lugar]
       if (!salvo) return
-      const guardou = guarda.tirar(som.pagina)
-      avisar(guardou ? `Tirado dos salvos: ${som.nome}` : SEM_ESPACO, () =>
-        guarda.devolver(salvo, lugar),
+      const resultado = guarda.tirar(som.pagina)
+      avisar(
+        resultado === 'guardou' ? `Tirado dos salvos: ${som.nome}` : NAO_GUARDOU[resultado],
+        () => guarda.devolver(salvo, lugar),
       )
     },
     [guarda],
@@ -73,10 +79,13 @@ export function App({ busca, guarda }: Props) {
         if (!midia) return
         if (guarda.tem(pagina)) return tirar({ nome, pagina })
         const video = midia.arquivo.slice(0, 300)
-        if (guarda.salvar({ nome, pagina, video, miniatura: null })) dizer(`Salvo: ${nome}`)
-        else avisar(SEM_ESPACO)
+        const resultado = guarda.salvar({ nome, pagina, video, miniatura: null })
+        if (resultado === 'guardou') dizer(`Salvo: ${nome}`)
+        else avisar(NAO_GUARDOU[resultado])
         void midia.miniatura(instante + ATRASO_DA_MINIATURA).then((imagem) => {
-          if (imagem && guarda.tem(pagina)) guarda.porMiniatura(pagina, imagem)
+          if (!imagem || !guarda.tem(pagina) || resultado !== 'guardou') return
+          if (guarda.porMiniatura(pagina, imagem) !== 'guardou')
+            avisar(`${nome} foi salvo sem a miniatura: o navegador está sem espaço`)
         })
       },
     }
@@ -103,7 +112,7 @@ export function App({ busca, guarda }: Props) {
           {NOME}
         </a>
         <nav aria-label="Principal">
-          {rota === 'meus-sons' && temVideo && (
+          {(rota === 'meus-sons' || (rota === 'inicio' && recusa)) && temVideo && (
             <Botao onClick={() => irPara('video')}>Voltar ao vídeo</Botao>
           )}
           {!procurando && (rota === 'video' || (rota === 'meus-sons' && !temVideo)) && (

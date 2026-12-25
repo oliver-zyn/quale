@@ -6,6 +6,7 @@ import type { Midia } from '../midia/midia.ts'
 import type { Tocador } from '../midia/tocador.ts'
 import { useTocador } from '../midia/useTocador.ts'
 import { AbrirPagina, Botao, BotaoIcone, CopiarNome, Salvar } from '../pecas/Botoes.tsx'
+import { focarDesfazer } from '../util/avisos.ts'
 import { plural, tempo, tempoCurto } from '../util/texto.ts'
 import { Margem } from './Margem.tsx'
 import { telaPequena } from './medidas.ts'
@@ -96,7 +97,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
               }}
               aoApagar={() => {
                 apagarMarca(som)
-                focarDepois('[data-marcar]')
+                if (!focarDesfazer()) focarDepois('[data-marcar]')
               }}
             />
           }
