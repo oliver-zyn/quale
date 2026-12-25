@@ -110,6 +110,23 @@ test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita',
   await expect(page.locator(linhas)).toHaveCount(11)
 })
 
+test('se o navegador não deixar copiar, a tela diz e mostra o texto', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('não'))
+    document.execCommand = () => false
+  })
+  await abrirExemplo(page)
+  const copiar = page.getByRole('button', { name: 'Copiar nome: FAAAH' })
+  await copiar.click()
+  await expect(page.locator('.aviso')).toContainText('Não deu para copiar')
+  await expect(copiar).toHaveText('Copiar nome')
+  await page.keyboard.press('m')
+  await page.getByRole('button', { name: 'Pedir para incluir' }).click()
+  await page.getByRole('textbox').fill('um sininho')
+  await page.getByRole('button', { name: 'Copiar pedido' }).click()
+  await expect(page.getByRole('textbox', { name: 'Texto do pedido' })).toHaveValue(/um sininho/)
+})
+
 test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({ page }) => {
   await abrirExemplo(page)
   await page.keyboard.press('m')

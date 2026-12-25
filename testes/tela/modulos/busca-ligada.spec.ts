@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { abrirExemplo, abrirVideo, conferirLarguras, LARGURAS, video } from '../../apoio/tela.ts'
+import {
+  abrirExemplo,
+  abrirVideo,
+  conferirLarguras,
+  LARGURAS,
+  mudarTamanho,
+  video,
+} from '../../apoio/tela.ts'
 
 /** Troca um módulo do site por outro, antes de abrir a página. */
 const trocarModulo = (page: Page, modulo: string, codigo: string) =>
@@ -49,6 +56,33 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
     return new Set(Array.from({ length: 80 * 112 }, (_, i) => data[i * 4]! >> 6)).size
   })
   expect(cores, 'a miniatura tem imagem, e não um quadro preto').toBeGreaterThan(2)
+})
+
+test('a miniatura é do instante do som, e o som de um canal só chega à busca', async ({ page }) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.2) / audio.taxa
+      aoAchar({ nome: 'Azul', pagina: 'https://a.b/azul', instante: pico, certeza: 'certo' })
+      aoAchar({ nome: 'Vermelho', pagina: 'https://a.b/vermelho', instante: 1, certeza: 'certo' })`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('canal-direito.mp4'))
+  await expect(page.locator('.linhas .vai')).toHaveText(['0:01,0 Vermelho', '0:04,0 Azul'])
+  await page.getByRole('button', { name: 'Salvar Vermelho' }).click()
+  await page.getByRole('button', { name: 'Salvar Azul' }).click()
+  await page.getByRole('button', { name: /^Meus sons/ }).click()
+  await expect(page.locator('.grupo img')).toHaveCount(2)
+  const cores = await page.locator('.grupo img').evaluateAll((l) =>
+    l.map((img) => {
+      const c = new OffscreenCanvas(1, 1).getContext('2d')!
+      c.drawImage(img as HTMLImageElement, 0, 0, 1, 1)
+      const [r, , b] = c.getImageData(0, 0, 1, 1).data
+      return r! > b! ? 'vermelho' : 'azul'
+    }),
+  )
+  expect(cores).toEqual(['azul', 'vermelho'])
 })
 
 test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ page }) => {
@@ -100,7 +134,7 @@ test('25 sons em 60 segundos continuam legíveis e clicáveis', async ({ page })
   await expect(page.locator('.linhas .vai')).toHaveCount(25)
   await conferirLarguras(page)
   for (const tamanho of LARGURAS) {
-    await page.setViewportSize(tamanho)
+    await mudarTamanho(page, tamanho)
     const cobertos = await page.evaluate(() =>
       [...document.querySelectorAll('.linha .vai, .linha .acoes .bt')]
         .filter((el) => {

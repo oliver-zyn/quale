@@ -122,10 +122,27 @@ export const LARGURAS = [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
 ]
+/** Muda a janela e espera as linhas pararem no lugar novo. */
+export async function mudarTamanho(page: Page, tamanho: { width: number; height: number }) {
+  await page.setViewportSize(tamanho)
+  await page.evaluate(async () => {
+    const lugares = () =>
+      [...document.querySelectorAll('.linha')]
+        .map((l) => Object.values(l.getBoundingClientRect().toJSON()).join())
+        .join(';')
+    for (let iguais = 0, antes = ''; iguais < 5;) {
+      await new Promise(requestAnimationFrame)
+      const agora = lugares()
+      iguais = agora === antes ? iguais + 1 : 0
+      antes = agora
+    }
+  })
+}
+
 /** Confere a tela de agora nas três larguras. */
 export async function conferirLarguras(page: Page) {
   for (const tamanho of LARGURAS) {
-    await page.setViewportSize(tamanho)
+    await mudarTamanho(page, tamanho)
     await conferirTela(page)
   }
 }

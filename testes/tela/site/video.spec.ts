@@ -52,6 +52,61 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await expect(page.locator('.cands li')).toHaveCount(0)
   })
 
+for (const arquivo of ['som-atrasado.mp4', 'som-atrasado.webm', 'canal-direito.mp4'])
+  test(`${arquivo}: a onda mostra o apito aos 4 s, onde o vídeo toca`, async ({ page }) => {
+    await page.goto('/')
+    await abrirVideo(page, video(arquivo))
+    await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+    const onda = await lerOnda(page.locator('.onda'))
+    const comeco = (onda.findIndex((v) => v > 0.5) / onda.length) * 6
+    expect(Math.abs(comeco - 4)).toBeLessThan(0.12)
+  })
+
+test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) => {
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('heading', { name: FRASE })).toBeVisible()
+  await arrastar(page, 0.5, 3, 6)
+  await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+  const r = (await page.locator('.margem').boundingBox())!
+  await page.mouse.click(r.x + 30, r.y + r.height * 0.7)
+  await expect.poll(() => posicao(page)).toBeGreaterThan(4.4)
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
+})
+
+test('um vídeo que termina de ler depois do cancelamento não toma o lugar do novo', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const ler = OfflineAudioContext.prototype.decodeAudioData
+    const w = window as unknown as { leituras: number }
+    w.leituras = 0
+    OfflineAudioContext.prototype.decodeAudioData = async function (dados) {
+      const primeira = ++w.leituras === 1
+      const lido = await ler.call(this, dados)
+      if (primeira) await new Promise((r) => setTimeout(r, 1500))
+      return lido
+    }
+  })
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await page.waitForFunction(() => (window as unknown as { leituras: number }).leituras === 1)
+  // Mesmo que o novo vença no fim, o cancelado não pode aparecer nem por um instante.
+  await page.evaluate(() => {
+    const w = window as unknown as { titulos: string[] }
+    w.titulos = []
+    new MutationObserver(() =>
+      w.titulos.push(document.querySelector('h1')?.textContent ?? ''),
+    ).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await soltar(page, 'com-som.webm')
+  await expect(page.getByRole('heading', { name: 'com-som.webm', exact: true })).toBeVisible()
+  const titulos = await page.evaluate(() => (window as unknown as { titulos: string[] }).titulos)
+  expect(titulos).toContain('com-som.webm')
+  expect(titulos).not.toContain('com-som.mp4')
+})
+
 test('com o vídeo da pessoa, nenhum som aparece, nem depois de pedir a inclusão', async ({
   page,
 }) => {
@@ -107,9 +162,11 @@ async function soltar(page: import('@playwright/test').Page, nome: string) {
       const bytes = Uint8Array.from(atob(dados!), (c) => c.charCodeAt(0))
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(new File([bytes], nome!))
-      document.body.dispatchEvent(
+      const seguiu = document.body.dispatchEvent(
         new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }),
       )
+      // Se ninguém segura o evento, o navegador sai do site para abrir o vídeo.
+      if (seguiu) throw new Error('o navegador abriria o arquivo')
     },
     [nome, dados],
   )

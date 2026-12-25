@@ -100,7 +100,7 @@ test('baixar, limpar o navegador e abrir traz tudo; abrir de novo não repete', 
 const RUINS: [string, string, string][] = [
   ['estragado', '{"formato":"lista-de', 'não é uma lista de sons ou está estragado'],
   ['de outra versão', lista([som(1)], 2), 'foi salvo por uma versão diferente'],
-  ['grande demais', ' '.repeat(10 * 1024 * 1024 + 1), 'é grande demais'],
+  ['grande demais', ' '.repeat(16 * 1024 * 1024 + 1), 'é grande demais'],
   [
     'com link javascript:',
     lista([som(1), som(2, 'javascript:alert(1)')]),
@@ -119,6 +119,39 @@ test('arquivo ruim dá mensagem clara e não mexe na lista', async ({ page }) =>
     expect(await guardado(page), caso).toBe(antes)
   }
   await conferirLarguras(page)
+  await expect(page.locator(itens)).toHaveCount(1)
+})
+
+test('tirar pelo teclado leva a "Desfazer"', async ({ page }) => {
+  await salvarTres(page)
+  await page.getByRole('button', { name: 'Salvar FAAAH' }).press('Enter')
+  await expect(page.locator(itens)).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(itens)).toHaveCount(3)
+})
+
+test('o que outra aba salva aparece nesta', async ({ page, context }) => {
+  await page.goto('/#meus-sons')
+  const outra = await context.newPage()
+  await outra.goto('/')
+  await outra.evaluate((l) => localStorage.setItem('meus-sons', l), lista([som(1)]))
+  await expect(page.locator(itens)).toHaveCount(1)
+})
+
+test('sem espaço para a miniatura, o som fica e a tela avisa', async ({ page }) => {
+  await page.addInitScript(() => {
+    const guardar = Storage.prototype.setItem
+    Storage.prototype.setItem = function (chave, valor) {
+      if (valor.includes('data:image')) throw new DOMException('cheio', 'QuotaExceededError')
+      guardar.call(this, chave, valor)
+    }
+  })
+  await abrirExemplo(page)
+  await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
+  await expect(page.locator('.aviso')).toContainText('sem a miniatura')
+  await page.reload()
+  await meusSons(page)
   await expect(page.locator(itens)).toHaveCount(1)
 })
 
