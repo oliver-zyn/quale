@@ -1,0 +1,15 @@
+# Só o que o build precisa.
+.git
+.github
+node_modules
+dist
+build
+coverage
+testes
+test-results
+playwright-report
+.env
+.env.*
+*.log
+*.md
+Dockerfile

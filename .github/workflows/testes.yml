@@ -1,16 +1,17 @@
 name: Testes
 
+# Em cada pull request e, chamado pelo deploy.yml (workflow_call), antes do build da imagem.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
+  # Nome fixo: num workflow chamado, github.workflow é o de quem chama. No deploy, nada é cancelado.
   group: testes-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   testes:
@@ -34,3 +35,44 @@ jobs:
           name: falhas
           path: test-results/
           retention-days: 7
+
+  # As regras do sws.toml e do Dockerfile só aparecem com o contêiner no ar.
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t site .
+      - run: docker run -d --name site -p 8080:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 site
+      - name: 404, 304, cache e cabeçalhos
+        run: |
+          base=http://localhost:8080
+          curl -sf --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null "$base/"
+          # GET, como o navegador: a página de erro do servidor não responde a HEAD.
+          cabecalhos() { curl -s -D - -o /dev/null "$base$1" | tr -d '\r'; }
+          exigir() { cabecalhos "$1" | grep -qix "$2" || { echo "::error::$1 sem '$2'"; cabecalhos "$1"; exit 1; }; }
+          revalida() {
+            data=$(cabecalhos "$1" | sed -n 's/^last-modified: //Ip')
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' -H "If-Modified-Since: $data" "$base$1")
+            [ "$codigo" = 304 ] || { echo "::error::$1 respondeu $codigo, e não 304"; exit 1; }
+          }
+          for u in / /index.html /licencas.txt /previa.png /icone.svg; do
+            exigir "$u" 'HTTP/1.1 200 OK'
+            exigir "$u" 'cache-control: no-cache'
+            exigir "$u" "content-security-policy: frame-ancestors 'none'"
+            revalida "$u"
+          done
+          exigir / 'content-type: text/html.*'
+          exigir /previa.png 'content-type: image/png'
+          exigir /icone.svg 'content-type: image/svg+xml'
+          mapfile -t assets < <(docker cp site:/public/assets - | tar -t | grep -v '/$')
+          [ "${#assets[@]}" -gt 0 ] || { echo "::error::nenhum arquivo em assets/"; exit 1; }
+          for a in "${assets[@]}"; do
+            exigir "/$a" 'HTTP/1.1 200 OK'
+            exigir "/$a" 'cache-control: public, max-age=31536000, immutable'
+            exigir "/$a" "content-security-policy: frame-ancestors 'none'"
+          done
+          for u in /nao-existe /meus-sons /assets/nao-existe.js; do
+            exigir "$u" 'HTTP/1.1 404 Not Found'
+            exigir "$u" 'cache-control: no-cache'
+          done
