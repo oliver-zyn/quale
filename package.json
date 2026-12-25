@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "tipos": "tsc --noEmit",
     "test": "vitest run",
-    "test:tela": "playwright test"
+    "test:tela": "playwright test",
+    "wasm": "node src/busca/wasm/compilar.mjs"
   },
   "dependencies": {
     "mediabunny": "^1.66.8",

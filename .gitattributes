@@ -4,3 +4,5 @@
 *.mp4 binary
 *.webm binary
 *.mov binary
+*.qcat binary
+*.wasm binary
