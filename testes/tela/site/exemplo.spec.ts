@@ -85,7 +85,14 @@ test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }
   expect(new Set(cores).size, 'cinco cores').toBe(5)
   await expect(page.locator('.escala')).toHaveText('GraveAgudo')
 
-  // No computador as ações ficam em cima da mesa; no celular, presas embaixo.
+  // No computador tudo cabe na janela: quem rola é a mesa.
+  for (const [width, height] of [[1920, 1080], [1920, 800], [1366, 657], [1024, 768], [1280, 800]]) {
+    await mudarTamanho(page, { width: width!, height: height! })
+    const sobra = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+    expect(sobra, `${width} x ${height}`).toBeLessThanOrEqual(0)
+  }
+
+  // As ações ficam em cima da mesa; no celular, presas embaixo.
   const lugar = async () => (await painel.boundingBox())!
   const mesa = (await page.locator('.mesa').boundingBox())!
   const emCima = await lugar()

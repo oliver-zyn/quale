@@ -275,7 +275,7 @@
   color: var(--cor-texto);
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1099px), (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
   .marcar {
     order: 1;
     flex: 1 0 100%;

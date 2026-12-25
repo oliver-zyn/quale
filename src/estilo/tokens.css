@@ -185,6 +185,12 @@
     --larg-escala: 12px;
   }
 }
+/* Em janela baixa o vídeo é estreito, e o "Marcar trecho" desce para a segunda linha. */
+@media (min-width: 761px) and (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
+  :root {
+    --resto-do-video: 124px;
+  }
+}
 @media (pointer: coarse), (max-width: 760px) {
   :root {
     --alt-controle: 44px;

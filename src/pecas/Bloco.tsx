@@ -3,7 +3,7 @@ import type { Tom } from '../tons/tons.ts'
 import { TONS } from '../tons/tons.ts'
 import { prende } from '../util/numeros.ts'
 
-export const classeDoTom = (tom: Tom | undefined) => `tom-${tom ?? 'neutro'}`
+const classeDoTom = (tom: Tom | undefined) => `tom-${tom ?? 'neutro'}`
 
 interface Props extends ComponentProps<'button'> {
   tom: Tom | undefined
