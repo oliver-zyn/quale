@@ -1,24 +1,50 @@
-/* Grafite e marca-texto. O amarelo quer dizer uma coisa só: o som de agora e o que fazer com ele.
-   Toda cor e toda medida do site sai daqui. */
+/* Um aparelho escuro com botões de borracha. As cinco cores dos botões querem dizer uma coisa só: o
+   tom do som, do grave ao agudo. Toda cor e toda medida do site sai daqui. */
 :root {
-  --cor-fundo: #1e1e1c;
-  --cor-superficie: #31312d;
-  --cor-texto: #eeede7;
-  --cor-texto-2: #a9a8a0;
-  --cor-traco: #83827b;
-  --cor-destaque: #f5dc66;
-  --cor-destaque-forte: #ffec94;
-  --cor-sobre-destaque: #1e1e1c;
-  --cor-trecho: rgba(245, 220, 102, 0.24);
+  --cor-fundo: #211c1a;
+  --cor-superficie: #35302c;
+  --cor-controle: #4a433e;
+  --cor-controle-forte: #5a524c;
+  --cor-contorno: #958b82;
+  --cor-onda: #7d736a;
+  --cor-texto: #fff6e6;
+  --cor-texto-2: #c9bfb2;
+  --cor-destaque: #fff1d6;
+  --cor-destaque-forte: #ffffff;
+  --cor-destaque-sombra: #a3927a;
+  --cor-sobre-destaque: #211c1a;
+  --cor-trecho: rgba(255, 241, 214, 0.3);
   --cor-foco: #ffffff;
 
-  --fonte: 'Zilla Slab', Rockwell, Georgia, serif;
+  --cor-tom-0: #b193f0;
+  --cor-tom-1: #6fb1ee;
+  --cor-tom-2: #5cc795;
+  --cor-tom-3: #f7a045;
+  --cor-tom-4: #f7d84f;
+  --cor-tom-neutro: #c9bfb2;
+  --cor-sombra-0: #6d52a8;
+  --cor-sombra-1: #356f9f;
+  --cor-sombra-2: #2c7f59;
+  --cor-sombra-3: #a75f17;
+  --cor-sombra-4: #a58715;
+  --cor-sombra-neutro: #7f766c;
+  --cor-sobre-tom: #1d1715;
+
+  --fonte: 'Gabarito', 'Trebuchet MS', sans-serif;
   --peso: 400;
-  --peso-forte: 500;
+  --peso-medio: 600;
+  --peso-forte: 750;
   --texto: 17px;
-  --texto-fala: calc(var(--texto) * 1.2);
-  --texto-nome: 28px;
-  --texto-titulo: clamp(44px, 5.6vw, 104px);
+  --texto-maior: calc(var(--texto) * 1.2);
+  --texto-marca: 28px;
+  --texto-titulo: 32px;
+  --texto-pergunta: clamp(36px, 4.9vw, 88px);
+  --texto-candidato: 25px;
+  --texto-painel: 40px;
+  --texto-painel-comprido: 28px;
+  --texto-bloco: 23px;
+  --texto-bloco-curta: 32px;
+  --texto-bloco-cheia: 17px;
 
   --esp-1: 4px;
   --esp-2: 8px;
@@ -26,82 +52,140 @@
   --esp-4: 20px;
   --esp-5: 32px;
   --esp-6: 64px;
-  --raio: 4px;
-  --margem: 48px;
-  --pe: 44px;
+  --margem: 40px;
+  --raio-pequeno: 8px;
+  --raio: 12px;
+  --raio-bloco: 14px;
+  --raio-grande: 20px;
 
   --traco-fino: 1px;
-  --traco: 1.5px;
-  --traco-medio: 2px;
-  --traco-forte: 2.5px;
-  --traco-ponta: 3px;
+  --traco: 2px;
+  --traco-forte: 3px;
+  --traco-ponta: 4px;
   --sublinhado: 4px;
 
-  --alt-topo: 76px;
-  --alt-controle: 36px;
-  --alt-controle-grande: 48px;
-  --alt-toque: 44px;
-  --alt-linha: 50px;
-  --alt-linha-salvo: 68px;
-  --alt-onda-minima: 420px;
-  --larg-onda: 88px;
-  --passo-da-onda: 4px;
-  --larg-fio: 72px;
-  --vao-do-fio: 14px;
-  --larg-instante: 62px;
-  --larg-video: 304px;
-  --larg-origem: 80px;
-  --larg-campo: 460px;
-  --larg-texto: 620px;
-  --vao-video: 64px;
-  --icone: 20px;
-  --pega: 24px;
-  --bolinha: 10px;
-  --fora-da-onda: 14px;
-  --larg-mini: 40px;
-  --alt-mini: 56px;
-  --larg-video-pequeno: 76px;
-  --alt-video-pequeno: 108px;
-  /* O que fica acima e abaixo do vídeo na janela. */
-  --resto-do-video: 162px;
-  --resto-da-abertura: 122px;
+  /* O botão de borracha: a borda de baixo, quanto ele afunda e o anel do som da vez. */
+  --alt-borda: 7px;
+  --afunda: 6px;
+  --anel: 4px;
+  --fora-do-anel: 9px;
 
-  --rapido: 0.15s;
+  --alt-topo: 64px;
+  --alt-controle: 40px;
+  --alt-toque: 44px;
+  --alt-principal: 84px;
+  --alt-painel-minima: 112px;
+  --alt-trilha: 64px;
+  --alt-aviso: 84px;
+  --alt-candidato: 60px;
+  --larg-video: 560px;
+  --larg-video-minima: 230px;
+  --vao-video: 32px;
+  /* O que fica embaixo do vídeo na janela. */
+  --resto-do-video: 76px;
+  --larg-escolha: 340px;
+  --larg-campo: 380px;
+  --larg-texto: 620px;
+  --icone: 21px;
+
+  --larg-bloco: 170px;
+  --larg-bloco-curta: 220px;
+  --larg-bloco-cheia: 128px;
+  --larg-bloco-salvo: 230px;
+  --alt-bloco: 100px;
+  --alt-bloco-curta: 108px;
+  --alt-bloco-cheia: 96px;
+  --alt-bloco-exemplo: 120px;
+  --alt-bloco-maxima: 162px;
+  --alt-bloco-maxima-curta: 242px;
+
+  --passo-da-onda: 5px;
+  --barra-da-onda: 3px;
+  --pega: 24px;
+  --pega-da-ponta: 44px;
+  --dentro-da-ponta: 14px;
+  --larg-alca: 13px;
+  --alt-alca: 32px;
+  --larg-escala: 16px;
+  --alt-escala: 10px;
+  --larg-mini: 48px;
+  --alt-mini: 64px;
+  --larg-video-pequeno: 92px;
+  --alt-video-pequeno: 164px;
+  /* No celular, o que fica preso no topo e embaixo. A tela escreve a altura do painel aqui. */
+  --alt-preso: 200px;
+  --alt-painel: 0px;
+
+  --rapido: 0.09s;
+  --surge: 0.18s;
 }
 @media (min-width: 1600px) {
   :root {
-    --texto: 18px;
-    --texto-nome: 34px;
-    --margem: 96px;
-    --alt-linha: 60px;
-    --larg-onda: 140px;
-    --larg-fio: 110px;
-    --larg-instante: 72px;
-    --larg-video: 456px;
-    --vao-video: 120px;
+    --texto: 20px;
+    --texto-titulo: 44px;
+    --texto-candidato: 34px;
+    --texto-painel: 60px;
+    --texto-painel-comprido: 40px;
+    --texto-bloco: 32px;
+    --texto-bloco-curta: 40px;
+    --texto-bloco-cheia: 24px;
+    --margem: 72px;
+    --alt-topo: 80px;
+    --alt-painel-minima: 156px;
+    --alt-trilha: 90px;
+    --larg-escolha: 440px;
+    --larg-campo: 460px;
+    --larg-bloco: 230px;
+    --larg-bloco-curta: 320px;
+    --larg-bloco-cheia: 176px;
+    --larg-bloco-salvo: 320px;
+    --alt-bloco-cheia: 132px;
+    --alt-bloco-maxima: 222px;
   }
 }
-@media (max-width: 1020px) {
+@media (max-width: 1099px) {
   :root {
     --margem: 28px;
-    --larg-video: 220px;
-    --vao-video: 32px;
-    --larg-fio: 48px;
-    --texto-nome: 24px;
+    --texto-painel: 28px;
+    --texto-painel-comprido: 23px;
+    --texto-bloco: 20px;
+    --texto-bloco-curta: 25px;
+    --larg-bloco: 124px;
+    --larg-bloco-curta: 124px;
+    --vao-video: 20px;
+    --alt-painel-minima: 144px;
+    --resto-do-video: 124px;
+    --larg-escolha: 280px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   :root {
     --margem: 16px;
-    --alt-topo: 60px;
-    --alt-linha: 88px;
-    --larg-onda: 40px;
-    --larg-fio: 26px;
-    --larg-instante: 56px;
-    --texto-nome: 23px;
+    --texto-marca: 26px;
+    --texto-titulo: 28px;
+    --texto-pergunta: clamp(34px, 10.6vw, 46px);
+    --texto-candidato: 23px;
+    --texto-painel: 25px;
+    --texto-painel-comprido: 20px;
+    --texto-bloco: 21px;
+    --texto-bloco-curta: 28px;
+    --texto-bloco-cheia: 19px;
+    --alt-topo: 56px;
+    --alt-principal: 72px;
+    --alt-trilha: 60px;
+    --alt-painel-minima: 0px;
+    --larg-bloco: 140px;
+    --larg-bloco-curta: 240px;
+    --larg-bloco-cheia: 140px;
+    --alt-bloco-curta: 116px;
+    --alt-bloco-cheia: 100px;
+    --alt-bloco-exemplo: 96px;
+    --alt-bloco-maxima: 116px;
+    --alt-bloco-maxima-curta: 124px;
+    --larg-escala: 12px;
   }
 }
-@media (pointer: coarse), (max-width: 700px) {
+@media (pointer: coarse), (max-width: 760px) {
   :root {
     --alt-controle: 44px;
   }

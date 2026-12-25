@@ -1,3 +1,4 @@
+import type { Trecho } from '../busca/contrato.ts'
 import type { Midia } from '../midia/midia.ts'
 import { ALTURA as A_MINI, fazerMiniatura, LARGURA as L_MINI } from '../midia/miniatura.ts'
 import { Tocador } from '../midia/tocador.ts'
@@ -50,9 +51,9 @@ class TocadorDoExemplo extends Tocador {
 const acaso = (i: number) => Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1)
 
 /** Um chiado baixo, como de fala e música, e um pico em cada som. */
-function onda(eventos: Evento[], duracao: number, n: number) {
+function onda(eventos: Evento[], { ini, fim }: Trecho, n: number) {
   return Float32Array.from({ length: n }, (_, i) => {
-    const t = (i / n) * duracao
+    const t = ini + (i / n) * (fim - ini)
     const r = acaso(i)
     let p = 0.1 + 0.16 * r * (0.6 + 0.4 * Math.sin(t * 2.1))
     for (const e of eventos)
@@ -80,7 +81,7 @@ export function midiaDeExemplo({ arquivo, cenas, eventos }: Roteiro): Midia {
     // A busca de exemplo segue o roteiro: não há áudio gravado para entregar.
     audio: { amostras: new Float32Array(), taxa: 1 },
     tocador,
-    picos: (n) => onda(eventos, duracao, n),
+    picos: (n, janela) => onda(eventos, janela, n),
     montar(lugar) {
       const canvas = document.createElement('canvas')
       lugar.append(canvas)

@@ -23,13 +23,18 @@ const POLITICA = [
 // O mesmo cabeçalho do servidor de verdade, para o site pronto ser testado com ele.
 const cabecalho = readFileSync('sws.toml', 'utf8').match(/Content-Security-Policy = "([^"]+)"/)![1]!
 
+// A barra do navegador no celular tem a cor do fundo, que mora nos tokens.
+const tokens = readFileSync('src/estilo/tokens.css', 'utf8')
+const corDoFundo = tokens.match(/--cor-fundo: ([^;]+);/)![1]!
+
 const dadosDoSite: Plugin = {
   name: 'dados-do-site',
   transformIndexHtml: (html) =>
     html
       .replaceAll('%NOME%', NOME)
       .replaceAll('%DESCRICAO%', DESCRICAO)
-      .replaceAll('%ENDERECO%', ENDERECO),
+      .replaceAll('%ENDERECO%', ENDERECO)
+      .replaceAll('%COR_DO_FUNDO%', corDoFundo),
 }
 
 // Só no site pronto: o servidor de desenvolvimento precisa de WebSocket e de estilo embutido.
@@ -47,7 +52,7 @@ const politica: Plugin = {
 
 // O que vai no site pronto e pede que a licença o acompanhe.
 const LICENCAS = [
-  ['Zilla Slab', 'https://github.com/mozilla/zilla-slab', 'src/fontes/OFL.txt'],
+  ['Gabarito', 'https://github.com/naipefoundry/gabarito', 'src/fontes/OFL.txt'],
   ['Mediabunny', 'https://github.com/Vanilagy/mediabunny', 'node_modules/mediabunny/LICENSE'],
   ['React', 'https://github.com/facebook/react', 'node_modules/react/LICENSE'],
 ] as const
