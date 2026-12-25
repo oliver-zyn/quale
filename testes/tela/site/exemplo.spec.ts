@@ -193,8 +193,29 @@ test('o painel de um som da lista deixa tirar, com desfazer, e fechar não muda 
   await expect(nomes).toHaveText(antes)
   await expect(nomes.filter({ hasText: 'FAAAH' })).toBeFocused()
 
-  // No teclado, escolher leva ao "Desfazer".
+  // No teclado, confirmar, escolher e pedir para incluir levam ao "Desfazer".
   await page.getByRole('button', { name: 'É este: Fast swoosh' }).press('Enter')
+  await expect(desfazer).toBeFocused()
+  // O contorno de foco fica dentro da faixa: fora dela, some no fundo escuro.
+  const sobra = await desfazer.evaluate((botao) => {
+    const { outlineOffset, outlineWidth } = getComputedStyle(botao)
+    const fora = parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    const b = botao.getBoundingClientRect()
+    const faixa = botao.closest('.aviso')!.getBoundingClientRect()
+    return Math.max(faixa.top - (b.top - fora), b.bottom + fora - faixa.bottom)
+  })
+  expect(sobra).toBeLessThanOrEqual(0)
+
+  await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).press('Enter')
+  await page.getByRole('button', { name: 'É este: Original fah' }).press('Enter')
+  await expect(page.getByText('Marcado como Original fah').first()).toBeVisible()
+  await expect(desfazer).toBeFocused()
+
+  await page.getByRole('button', { name: 'Não é Original fah, ver parecidos' }).press('Enter')
+  await page.getByRole('button', { name: 'Pedir para incluir' }).press('Enter')
+  await page.getByRole('textbox').fill('um grito')
+  await page.getByRole('button', { name: 'Copiar pedido' }).press('Enter')
+  await expect(page.locator('.aviso')).toContainText('Pedido copiado')
   await expect(desfazer).toBeFocused()
 })
 
@@ -221,6 +242,20 @@ test('as ações cabem na linha, com nome comprido, do celular ao computador', a
       return ruins
     })
     expect(problemas, `${width} px`).toEqual([])
+  }
+
+  // No celular, todo alvo da linha e o do aviso têm 44 px.
+  await page.getByRole('button', { name: 'É este: Fast swoosh' }).click()
+  for (const width of [360, 390]) {
+    await mudarTamanho(page, { width, height: 844 })
+    const pequenos = await page.evaluate(() =>
+      [...document.querySelectorAll('.linha .acoes > .bt, .aviso button')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width < 44 || r.height < 44)
+        .map((r) => `${r.width}x${r.height}`),
+    )
+    expect(pequenos, `${width} px`).toEqual([])
+    await expect(page.getByRole('region', { name: 'Aviso' })).toBeVisible()
   }
 })
 

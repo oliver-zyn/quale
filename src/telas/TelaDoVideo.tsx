@@ -22,6 +22,9 @@ export interface Salvos {
   mudar: (som: SomComNome) => void
 }
 
+/** Para onde o foco vai quando o alvo não está mais na tela. */
+const RESERVA = '.linha.atual .vai, .vazio .bt, [data-marcar]'
+
 interface Props {
   video: VideoAberto
   sessao: Sessao
@@ -48,7 +51,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
   const focarDepois = useFocoDepois(raiz, procurando, marcado?.id ?? null)
   const aoVoltar = useCallback(
     (id: string | undefined) =>
-      focarDepois(id ? `[data-som="${id}"]` : '.linha.atual .vai, [data-marcar]'),
+      focarDepois(id ? `[data-som="${id}"]` : RESERVA),
     [focarDepois],
   )
 
@@ -120,7 +123,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
               }}
               aoApagar={() => {
                 tirar(som, aoVoltar)
-                if (!focarDesfazer()) focarDepois('[data-marcar]')
+                if (!focarDesfazer()) focarDepois('.vazio .bt, [data-marcar]')
               }}
             />
           }
@@ -437,12 +440,17 @@ function useFocoDepois(raiz: Raiz, procurando: boolean, trecho: string | null) {
     const { procurando: procurava, trecho: tinha } = antes.current
     antes.current = { procurando, trecho }
     if (procurava && !procurando && !trecho) alvo.current = '[data-tocar]'
-    if (tinha && !trecho) alvo.current = '.linha.atual .vai, [data-marcar]'
+    if (tinha && !trecho) alvo.current = RESERVA
     if (!alvo.current) return
     const foco = document.activeElement
     // Se a pessoa já está em outro lugar, como no topo da página, fica onde está.
     if (foco === document.body || foco?.contains(raiz.current) || raiz.current!.contains(foco))
-      raiz.current!.querySelector<HTMLElement>(alvo.current)?.focus({ preventScroll: true })
+    {
+      const achar = (seletor: string) => raiz.current!.querySelector<HTMLElement>(seletor)
+      // Se o alvo sumiu, fica numa linha: durante a busca não há "Marcar trecho".
+      const alvos = [alvo.current, '.linha.atual .vai', '.linhas .vai', RESERVA]
+      alvos.map(achar).find(Boolean)?.focus({ preventScroll: true })
+    }
     alvo.current = null
   })
   return useCallback((seletor: string) => {

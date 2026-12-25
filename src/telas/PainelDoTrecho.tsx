@@ -5,7 +5,7 @@ import { MAXIMO_DE_CANDIDATOS } from '../busca/contrato.ts'
 import { somSeguro } from '../lista/sons.ts'
 import type { Midia } from '../midia/midia.ts'
 import { Botao, BotaoIcone, OuvirNaPagina } from '../pecas/Botoes.tsx'
-import { avisar } from '../util/avisos.ts'
+import { avisar, focarDesfazer } from '../util/avisos.ts'
 import { copiar } from '../util/copiar.ts'
 import { textoDoPedido } from '../util/pedido.ts'
 import { tempo } from '../util/texto.ts'
@@ -194,6 +194,7 @@ function Pedido({ midia, trecho, voltar, aoVoltar, aoPedir }: PropsDoPedido) {
     const texto = textoDoPedido(midia.arquivo, trecho, descricao)
     if (await copiar(texto)) {
       avisar('Pedido copiado. Cole numa mensagem para quem cuida do site', aoPedir())
+      focarDesfazer()
     } else setParaCopiar(texto)
   }
 
