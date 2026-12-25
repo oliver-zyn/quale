@@ -1,4 +1,5 @@
 import type { SomAchado, Trecho } from '../busca/contrato.ts'
+import { MESMO_COMECO } from '../busca/contrato.ts'
 import { somSeguro } from '../lista/sons.ts'
 
 /** Um som na lista do vídeo. "Sem nome" é sempre uma marca feita pela pessoa. */
@@ -31,7 +32,13 @@ export const porInstante = (sons: SomNaTela[]) => sons.toSorted((a, b) => a.inst
 export function atualizar(sons: SomNaTela[], achados: SomAchado[]): SomNaTela[] {
   const dela = sons.filter((s) => s.estado === 'semnome' || s.decidido)
   const novos = achados.map(doAchado).filter((s) => s !== null)
-  return porInstante([...dela, ...novos.filter((n) => !dela.some((s) => s.id === n.id))])
+  const repete = (n: SomComNome) =>
+    dela.some(
+      (s) =>
+        s.id === n.id ||
+        (s.estado !== 'semnome' && Math.abs(s.instante - n.instante) < MESMO_COMECO),
+    )
+  return porInstante([...dela, ...novos.filter((n) => !repete(n))])
 }
 
 const MINIMO_DO_TRECHO = 0.3

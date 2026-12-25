@@ -4,6 +4,7 @@ import { distintos, maisParecidos, naTela } from './busca.ts'
 import urlDoCatalogo from './catalogo.qcat?url'
 import type { Audio, Busca } from './contrato.ts'
 import { ErroAoBaixar } from './contrato.ts'
+import type { Andamento } from './mensagens.ts'
 import urlDoWasm from './wasm/casar.wasm?url'
 
 /** Mais do que isto gasta memória e quase não encurta a espera. */
@@ -36,6 +37,22 @@ async function abrirEquipe(aoQuebrar: () => void): Promise<Ajudante[]> {
     const erro = new ErroAoBaixar('Não deu para baixar a busca.', { cause: causa })
     for (const a of equipe) a.fechar(erro)
     throw erro
+  }
+}
+
+/** Pede a todos juntos. Se um falha, os outros param, e nenhum aviso deles chega depois do erro. */
+async function pedirATodos<T>(
+  equipe: Ajudante[],
+  sinal: AbortSignal,
+  pedir: (a: Ajudante, sinal: AbortSignal, qual: number) => Promise<T>,
+): Promise<T[]> {
+  const falhou = new AbortController()
+  const qualquer = AbortSignal.any([sinal, falhou.signal])
+  try {
+    return await Promise.all(equipe.map((a, i) => pedir(a, qualquer, i)))
+  } catch (e) {
+    falhou.abort()
+    throw e
   }
 }
 
@@ -122,13 +139,11 @@ export function criarBusca(): Busca {
           const media = partes.reduce((a, b) => a + b) / partes.length
           aoAndar(LEITURA + (1 - LEITURA) * media)
         }
-        await Promise.all(
-          equipe.map((a, i) =>
-            a.pedir(
-              'procurar',
-              { video: este.numero },
-              { sinal, aoAndar: ({ parte, achados }) => daEquipe(parte, i, achados) },
-            ),
+        await pedirATodos(equipe, sinal, (a, sinal, i) =>
+          a.pedir(
+            'procurar',
+            { video: este.numero },
+            { sinal, aoAndar: ({ parte, achados }) => daEquipe(parte, i, achados) },
           ),
         )
       } catch (e) {
@@ -137,16 +152,27 @@ export function criarBusca(): Busca {
       }
     },
 
-    async candidatos(audio, trecho, sinal) {
+    async candidatos(audio, trecho, sinal, aoAchar) {
       sinal.throwIfAborted()
       const este = aberto?.audio === audio ? aberto : abrir(audio, new AbortController().signal)
       const { equipe, bipes } = await este.pronto
       sinal.throwIfAborted()
-      const partes = await Promise.all(
-        equipe.map((a) => a.pedir('candidatos', { video: este.numero, trecho }, { sinal })),
-      )
       const noTrecho = bipes.filter((b) => b.comeco < trecho.fim && b.fim! > trecho.ini)
-      return maisParecidos([...noTrecho.slice(0, 1), ...partes.flat()])
+      const juntar = (partes: Achado[][]) => maisParecidos([...noTrecho, ...partes.flat()])
+      const primeiros = new Map<number, Achado[]>()
+      const daEquipe = (qual: number, achados: Achado[]) => {
+        primeiros.set(qual, achados)
+        if (primeiros.size === equipe.length) aoAchar?.(juntar([...primeiros.values()]))
+      }
+      const partes = await pedirATodos(equipe, sinal, async (a, sinal, i) => {
+        const pede = { video: este.numero, trecho }
+        const aoAndar = ({ achados }: Andamento) => daEquipe(i, achados)
+        const todos = await a.pedir('candidatos', pede, { sinal, aoAndar })
+        // Quem já tinha comparado tudo não manda uma primeira parte.
+        if (!primeiros.has(i)) daEquipe(i, todos)
+        return todos
+      })
+      return juntar(partes)
     },
   }
 }

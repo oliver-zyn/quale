@@ -90,11 +90,18 @@ async function atender(p: Pedido): Promise<Servicos[Pedido['servico']]['responde
     case 'procurar':
       return levar(p.id, buscaDo(p.video).procurar(), avisador(p.id))
     case 'candidatos':
-      return levar(p.id, buscaDo(p.video).candidatos(p.trecho))
+      return levar(p.id, buscaDo(p.video).candidatos(p.trecho), (achados) => {
+        if (!achados) return
+        const andamento = { parte: 0, achados }
+        escopo.postMessage({ tipo: 'andamento', id: p.id, andamento })
+      })
   }
 }
 
-/** Um pedido por vez: abrir outro vídeo no meio de uma busca misturaria os dois. */
+/**
+ * Um pedido por vez: abrir outro vídeo no meio de uma busca misturaria os dois. Só os parecidos com
+ * um trecho do vídeo aberto não esperam, e dividem o tempo com a busca dele.
+ */
 let fila = Promise.resolve()
 
 escopo.onmessage = ({ data: p }) => {
@@ -102,7 +109,7 @@ escopo.onmessage = ({ data: p }) => {
     cancelados.add(p.id)
     return
   }
-  fila = fila.then(async () => {
+  const responder = async () => {
     try {
       escopo.postMessage({ tipo: 'pronto', id: p.id, resultado: await atender(p) })
     } catch (e) {
@@ -113,5 +120,7 @@ escopo.onmessage = ({ data: p }) => {
       }
     }
     cancelados.delete(p.id)
-  })
+  }
+  if (p.servico === 'candidatos' && aberto?.video === p.video) void responder()
+  else fila = fila.then(responder)
 }

@@ -44,6 +44,8 @@ export const PARAMETROS = {
   quadrosRepeticao: 60,
   /** Segundos em que dois achados contam como um só; fica o de nota maior. */
   separacao: 1,
+  /** Segundos de cada lado de um bipe em que o som achado é o próprio bipe, com outro nome. */
+  folgaDoBipe: 0.2,
   /** Nota a partir da qual o som é dado como certo, e a partir da qual é "talvez". */
   notaCerteza: 8,
   notaTalvez: 6,

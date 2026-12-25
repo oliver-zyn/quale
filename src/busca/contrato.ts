@@ -38,6 +38,8 @@ export interface AoProcurar {
 }
 
 export const MAXIMO_DE_CANDIDATOS = 5
+/** Em segundos. Dois sons que começam a menos disto um do outro contam como um só. */
+export const MESMO_COMECO = 0.3
 
 /** A busca não pôde ser baixada. Chamar de novo tenta outra vez. */
 export class ErroAoBaixar extends Error {}
@@ -50,7 +52,12 @@ export interface Busca {
   procurar(audio: Audio, opcoes: AoProcurar): Promise<void>
   /**
    * Os sons mais parecidos com o trecho, do mais para o menos parecido. Pedidos durante a busca,
-   * chegam quando ela termina.
+   * `aoAchar` recebe uma vez os que saem dos sons já comparados, e a promessa espera os outros.
    */
-  candidatos(audio: Audio, trecho: Trecho, sinal: AbortSignal): Promise<SomDoCatalogo[]>
+  candidatos(
+    audio: Audio,
+    trecho: Trecho,
+    sinal: AbortSignal,
+    aoAchar?: (sons: SomDoCatalogo[]) => void,
+  ): Promise<SomDoCatalogo[]>
 }

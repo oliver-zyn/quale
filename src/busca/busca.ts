@@ -2,7 +2,7 @@ import type { Bipe } from './bipe.ts'
 import type { Casador } from './casador.ts'
 import type { Catalogo, Impressao } from './catalogo.ts'
 import type { SomAchado, SomDoCatalogo, Trecho } from './contrato.ts'
-import { MAXIMO_DE_CANDIDATOS } from './contrato.ts'
+import { MAXIMO_DE_CANDIDATOS, MESMO_COMECO } from './contrato.ts'
 import { type Costumes, notasDoTrecho, notasDoVideo, acordoEm } from './nota.ts'
 import { PARAMETROS as P, quadros, segundos } from './parametros.ts'
 
@@ -16,7 +16,7 @@ export interface Achado extends SomDoCatalogo {
   nota: number
   /** Quanto do som concorda com o vídeo ali, de 0 a 1. */
   acordo: number
-  /** Só no bipe, que não disputa o lugar com o som vizinho. Segundos. */
+  /** Só no bipe, que tem regra própria. Segundos. */
   fim?: number
 }
 
@@ -38,11 +38,19 @@ export function picos(notas: Float32Array, limite: number): { quadro: number; no
   }
 }
 
-/** Dois sons no mesmo instante são quase sempre versões do mesmo: fica o de nota maior. */
+/**
+ * Dois sons no mesmo instante são quase sempre versões do mesmo: fica o de nota maior. O bipe só tira
+ * o que cabe inteiro dentro dele, porque um tom puro também casa com os bipes do catálogo.
+ */
 export function distintos(achados: Achado[]): Achado[] {
   const r: Achado[] = []
   for (const a of achados.toSorted((x, y) => y.nota - x.nota)) {
-    const repete = (b: Achado) => !b.fim && segundos(Math.abs(a.quadro - b.quadro)) < P.separacao
+    const onde = segundos(a.quadro)
+    const repete = (b: Achado) =>
+      b.fim
+        ? Math.min(a.comeco, onde) > b.comeco - P.folgaDoBipe && onde < b.fim + P.folgaDoBipe
+        : Math.abs(onde - segundos(b.quadro)) < P.separacao ||
+          Math.abs(a.comeco - b.comeco) < MESMO_COMECO
     if (a.fim || !r.some(repete)) r.push(a)
   }
   return r
@@ -100,15 +108,20 @@ export class BuscaNoVideo {
   /**
    * Os sons que tocam no trecho, pelo quadro em que são reconhecidos ou pelo começo: muito som só é
    * reconhecido segundos depois de começar, e o trecho pode ter só o começo dele.
-   * Na hora, depois de `procurar`; antes, leva o tempo de uma busca.
+   * Na hora, depois de `procurar`; antes, leva o tempo de uma busca, e gera uma vez o que sai dos
+   * sons já medidos. As duas podem andar juntas: o que uma mede, a outra aproveita.
    */
-  *candidatos(trecho: Trecho): Generator<void, Achado[]> {
+  *candidatos(trecho: Trecho): Generator<Achado[] | undefined, Achado[]> {
     const total = this.#casador.quadros
     const de = Math.max(0, Math.floor(quadros(trecho.ini - P.folgaTrecho)))
     const ate = Math.min(total, Math.ceil(quadros(trecho.fim + P.folgaTrecho)))
     if (de >= ate) return []
     const r: Achado[] = []
-    for (let i = 0; i < this.#sons.length; i++) {
+    const sons = this.#sons.map((_, i) => i)
+    const medidos = sons.filter((i) => this.#medidos[i])
+    const faltam = sons.filter((i) => !this.#medidos[i])
+    for (const i of [...medidos, ...faltam]) {
+      if (i === faltam[0]) yield maisParecidos(r)
       const { costumes } = this.#medir(i)
       const { som } = this.#sons[i]!
       let melhor = { quadro: 0, nota: 0 }
@@ -120,7 +133,7 @@ export class BuscaNoVideo {
         if (notas[q]! > melhor.nota) melhor = { quadro: a + q, nota: notas[q]! }
       }
       if (melhor.nota > 0) r.push(this.#descrever(i, melhor))
-      yield
+      yield undefined
     }
     return maisParecidos(r)
   }
@@ -147,5 +160,10 @@ export class BuscaNoVideo {
   }
 }
 
-export const maisParecidos = (achados: Achado[]) =>
-  achados.toSorted((a, b) => b.nota - a.nota).slice(0, MAXIMO_DE_CANDIDATOS)
+/** Um por página: o bipe pode vir pela regra dele e pelo molde. */
+export function maisParecidos(achados: Achado[]): Achado[] {
+  const r = new Map<string, Achado>()
+  for (const a of achados.toSorted((x, y) => y.nota - x.nota))
+    if (!r.has(a.pagina)) r.set(a.pagina, a)
+  return [...r.values()].slice(0, MAXIMO_DE_CANDIDATOS)
+}

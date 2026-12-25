@@ -88,6 +88,8 @@ test('a lista nova da busca não desfaz o que a pessoa decidiu', () => {
   // O "b" deu lugar ao "c", que casou melhor.
   const segunda = atualizar([primeira[0]!, confirmado, marca], [a, c])
   expect(segunda).toEqual([doAchado(c), confirmado, marca])
+  // Nem outro nome para o mesmo som.
+  expect(atualizar([confirmado], [achado('d', 3.1)])).toEqual([confirmado])
 })
 
 test('o pedido leva o vídeo, o trecho e a descrição', () => {

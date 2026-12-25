@@ -26,7 +26,7 @@ const buscaFalsa = (procurar: string) => `
   export const FRASE_SEM_BUSCA = 'não devia aparecer'
   export const BUSCA = {
     async procurar(audio, { sinal, aoAndar, aoAchar }) { ${procurar} },
-    async candidatos(audio, trecho) {
+    async candidatos(audio, trecho, sinal, aoAchar) {
       return Array.from({ length: 9 }, (_, i) => ({ nome: 'Parecido ' + i, pagina: 'https://a.b/' + i }))
     },
   }`
@@ -38,6 +38,8 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
     page,
     '/src/busca/ligada.ts',
     buscaFalsa(`
+      // A 22.050 Hz o Chrome já teria tirado os agudos.
+      if (audio.taxa !== 44100) throw new Error('taxa')
       const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.3) / audio.taxa
       aoAndar(0.5)
       aoAchar([som('Antes', 4)])
@@ -51,7 +53,7 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
   await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
   await abrirVideo(page, video('com-som.mp4'))
-  // O instante sai do áudio entregue à busca: a taxa e o começo estão certos.
+  // O instante sai do áudio entregue à busca: o começo está certo.
   await expect(page.locator('.linhas .vai')).toHaveText(['0:02,0 Apito', '0:04,0 Talvez Depois'])
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
 
@@ -173,8 +175,11 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
       aoAndar(0.8)
       aoAchar([som('Apito', 2, 'talvez'), som('Sino', 4.1, 'talvez')])
       await esperar('acabar')`).replace(
-      'async candidatos(audio, trecho) {',
-      "async candidatos(audio, trecho) { await esperar('comparar')",
+      'async candidatos(audio, trecho, sinal, aoAchar) {',
+      `async candidatos(audio, trecho, sinal, aoAchar) {
+        await esperar('achar')
+        aoAchar([{ nome: 'Primeiro', pagina: 'https://a.b/primeiro' }])
+        await esperar('comparar')`,
     ),
   )
   await page.goto('/')
@@ -188,7 +193,11 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
 
   await arrastar(page, 1.8, 2.6, 6)
   await expect(page.getByRole('heading', { name: 'Que som é este?' })).toBeFocused()
-  await expect(page.getByText('Os parecidos aparecem quando a busca terminar.')).toBeVisible()
+  const falta = page.getByText('A busca ainda corre. No fim dela, a lista fica completa.')
+  await expect(falta).toBeVisible()
+  await chamar('achar')
+  await expect(page.locator('.cands .nome')).toHaveText(['Primeiro'])
+  await expect(falta).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveText('Procurando, 80%')
   await conferirLarguras(page)
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -201,6 +210,7 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
   await expect.poll(() => posicao(page)).toBeCloseTo(2.6, 1)
   await chamar('comparar')
   await expect(page.locator('.cands li')).toHaveCount(5)
+  await expect(falta).toHaveCount(0)
 })
 
 for (const [saida, sair] of [

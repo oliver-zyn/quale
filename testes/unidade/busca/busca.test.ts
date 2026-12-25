@@ -5,6 +5,7 @@ import type { Achado } from '../../../src/busca/busca.ts'
 import {
   BuscaNoVideo,
   distintos,
+  maisParecidos,
   naTela,
   nomearBipes,
   picos,
@@ -300,6 +301,34 @@ describe('BuscaNoVideo', () => {
   })
 })
 
+describe('cada regra muda o que aparece', () => {
+  // Medidos com sons escondidos em vídeos e com o catálogo ao contrário. Mudar um pede medir de novo.
+  test('os cortes', () => {
+    const { notaCerteza, notaTalvez, acordoCerteza, acordoTalvez, poucoSom } = P
+    expect([notaCerteza, notaTalvez]).toEqual([8, 6])
+    expect([acordoCerteza, acordoTalvez, poucoSom]).toEqual([0.4, 0.25, 0.8])
+  })
+
+  test('um tom de 1.000 Hz só é bipe a partir de 0,15 s', () => {
+    const comTom = (dura: number) => {
+      const x = videoSintetico().slice(0, 3 * P.taxa)
+      for (let i = 0; i < dura * P.taxa; i++)
+        x[P.taxa + i]! += 0.4 * Math.sin((2 * Math.PI * 1000 * i) / P.taxa)
+      return acharBipes(espectro(x))
+    }
+    expect(comTom(0.1)).toEqual([])
+    expect(comTom(0.3)).toHaveLength(1)
+  })
+
+  test('um som repetido o vídeo todo continua a ser achado em cada vez', () => {
+    const som = videoSintetico().slice(3 * P.taxa, 4 * P.taxa)
+    const x = Float32Array.from(ruido(20 * P.taxa, 3), (v) => v * 0.02)
+    for (let seg = 1; seg < 19; seg++) som.forEach((v, i) => (x[seg * P.taxa + i]! += v))
+    const { notas } = notasDoVideo(espectro(x), catalogo.sons[0]!)
+    expect(picos(notas, P.notaCerteza).length).toBeGreaterThanOrEqual(9)
+  })
+})
+
 describe('achados', () => {
   const achado = (id: string, quadro: number, nota: number, resto = {}): Achado => ({
     id,
@@ -312,14 +341,39 @@ describe('achados', () => {
     ...resto,
   })
 
-  test('no mesmo instante fica só o de nota maior, e o bipe não disputa lugar', () => {
+  test('no mesmo instante fica só o de nota maior', () => {
+    const lista = [achado('a', 100, 6), achado('b', 150, 9), achado('c', 400, 7)]
+    expect(distintos(lista).map((x) => x.id)).toEqual(['b', 'c'])
+  })
+
+  test('no mesmo começo também, mesmo que um seja reconhecido bem depois', () => {
     const lista = [
-      achado('a', 100, 6),
-      achado('b', 150, 9),
-      achado('c', 400, 7),
-      achado('bipe', 420, Infinity, { fim: 5 }),
+      achado('a', 100, 9, { comeco: 1 }),
+      achado('b', 300, 7, { comeco: 1.2 }),
+      achado('c', 300, 6, { comeco: 1.5 }),
     ]
-    expect(distintos(lista).map((x) => x.id)).toEqual(['bipe', 'b', 'c'])
+    expect(distintos(lista).map((x) => x.id)).toEqual(['a', 'c'])
+  })
+
+  test('o bipe tira só os sons que cabem dentro dele', () => {
+    const bipe = achado('bipe', 400, Infinity, { fim: segundos(400) + 1.5 })
+    const lista = [
+      bipe,
+      achado('começa junto', 398, 9),
+      achado('outro pedaço dele', 510, 7),
+      achado('já tocava', 420, 8, { comeco: segundos(400) - 1 }),
+      achado('logo depois', 570, 7),
+    ]
+    expect(distintos(lista).map((x) => x.id)).toEqual(['bipe', 'já tocava', 'logo depois'])
+  })
+
+  test('os parecidos não repetem a página', () => {
+    const lista = [achado('a', 1, 5), achado('a', 90, 7), achado('b', 1, 6)]
+    const porPagina = lista.map((a) => ({ ...a, pagina: `https://a.b/${a.nome}` }))
+    expect(maisParecidos(porPagina).map((a) => [a.nome, a.nota])).toEqual([
+      ['a', 7],
+      ['b', 6],
+    ])
   })
 
   test('na tela, o som vai no começo dele, com a certeza que a nota dá', () => {
