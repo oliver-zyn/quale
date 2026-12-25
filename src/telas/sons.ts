@@ -41,6 +41,20 @@ export function atualizar(sons: SomNaTela[], achados: SomAchado[]): SomNaTela[] 
   return porInstante([...dela, ...novos.filter((n) => !repete(n))])
 }
 
+/**
+ * A lista de antes de uma troca: `id` é o som que entrou ou saiu, e `antes`, o que havia no lugar.
+ * `achados` é a lista da busca que chegou depois da troca, se chegou: o que a escolha segurou volta.
+ */
+export function destrocar(
+  sons: SomNaTela[],
+  id: string,
+  antes: SomNaTela | undefined,
+  achados?: SomAchado[],
+): SomNaTela[] {
+  const voltou = porInstante([...sons.filter((s) => s.id !== id), ...(antes ? [antes] : [])])
+  return achados ? atualizar(voltou, achados) : voltou
+}
+
 const MINIMO_DO_TRECHO = 0.3
 
 /** Põe as pontas em ordem, dentro do vídeo e a pelo menos 0,3 s uma da outra. */

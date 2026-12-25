@@ -5,7 +5,7 @@ import { MAXIMO_DE_CANDIDATOS } from '../busca/contrato.ts'
 import { somSeguro } from '../lista/sons.ts'
 import type { Midia } from '../midia/midia.ts'
 import { Botao, BotaoIcone, OuvirNaPagina } from '../pecas/Botoes.tsx'
-import { avisar, dizer } from '../util/avisos.ts'
+import { avisar } from '../util/avisos.ts'
 import { copiar } from '../util/copiar.ts'
 import { textoDoPedido } from '../util/pedido.ts'
 import { tempo } from '../util/texto.ts'
@@ -52,12 +52,16 @@ interface Props {
   recusado: string | undefined
   aoFechar: () => void
   aoEscolher: (som: SomDoCatalogo) => void
-  aoPedir: () => void
+  /** Devolve o "Desfazer", quando a marca tomou o lugar de um nome. */
+  aoPedir: () => (() => void) | undefined
+  /** Só existe quando o painel veio de um som que já estava na lista. */
+  aoTirar: (() => void) | undefined
 }
 
 /** A pergunta sobre o trecho marcado. Fica no lugar da lista de nomes. */
 export function PainelDoTrecho(props: Props) {
-  const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir } = props
+  const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir, aoTirar } =
+    props
   const [pedindo, setPedindo] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const secao = useRef<HTMLElement>(null)
@@ -134,10 +138,7 @@ export function PainelDoTrecho(props: Props) {
                     <Botao
                       className="principal"
                       aria-label={`É este: ${som.nome}`}
-                      onClick={() => {
-                        aoEscolher(som)
-                        dizer(`Marcado como ${som.nome}`)
-                      }}
+                      onClick={() => aoEscolher(som)}
                     >
                       É este
                     </Botao>
@@ -152,6 +153,13 @@ export function PainelDoTrecho(props: Props) {
               Pedir para incluir
             </Botao>
           </p>
+          {aoTirar && (
+            <p>
+              <Botao className="puro" onClick={aoTirar}>
+                Tirar da lista
+              </Botao>
+            </p>
+          )}
         </>
       )}
     </section>
@@ -163,7 +171,7 @@ interface PropsDoPedido {
   trecho: TrechoMarcado
   voltar: string
   aoVoltar: () => void
-  aoPedir: () => void
+  aoPedir: Props['aoPedir']
 }
 
 /** Nada é enviado: o pedido vai para a área de transferência, e a pessoa manda por onde quiser. */
@@ -185,8 +193,7 @@ function Pedido({ midia, trecho, voltar, aoVoltar, aoPedir }: PropsDoPedido) {
     setFalta(false)
     const texto = textoDoPedido(midia.arquivo, trecho, descricao)
     if (await copiar(texto)) {
-      aoPedir()
-      avisar('Pedido copiado. Cole numa mensagem para quem cuida do site')
+      avisar('Pedido copiado. Cole numa mensagem para quem cuida do site', aoPedir())
     } else setParaCopiar(texto)
   }
 

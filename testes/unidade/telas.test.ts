@@ -5,7 +5,7 @@ import type { SomAchado } from '../../src/busca/contrato.ts'
 import { barras, volumes } from '../../src/midia/onda.ts'
 import { espalhar } from '../../src/telas/posicoes.ts'
 import type { SomNaTela } from '../../src/telas/sons.ts'
-import { ajustarTrecho, atualizar, doAchado } from '../../src/telas/sons.ts'
+import { ajustarTrecho, atualizar, destrocar, doAchado } from '../../src/telas/sons.ts'
 import { textoDoPedido } from '../../src/util/pedido.ts'
 import { simples, tempo, tempoCurto } from '../../src/util/texto.ts'
 
@@ -117,4 +117,26 @@ test('o nome do site só em site.ts', () => {
     .filter(([, texto]) => /qualé/i.test(texto))
   expect(comNome.map(([nome]) => nome)).toEqual(['site.ts'])
   expect(readFileSync('index.html', 'utf8')).not.toMatch(/qualé/i)
+})
+
+test('desfazer uma troca devolve a lista, e o que a busca achou enquanto isso', () => {
+  const achado = (id: string, instante: number): SomAchado => ({
+    id,
+    nome: `Som ${id}`,
+    pagina: `https://a.b/${id}`,
+    instante,
+    certeza: 'talvez',
+  })
+  const antes = doAchado(achado('a', 3))!
+  const escolhido: SomNaTela = { ...antes, nome: 'Outro', estado: 'certo', decidido: true }
+  expect(destrocar([escolhido], 'a', antes)).toEqual([antes])
+  const marca: SomNaTela = { ...escolhido, id: 's1', instante: 5 }
+  expect(destrocar([antes, marca], 's1', undefined)).toEqual([antes])
+  // Com a busca correndo: o nome escolhido não sobra, nem o som aparece duas vezes.
+  const novos = [achado('a', 3), achado('b', 5.1)]
+  expect(destrocar([escolhido], 'a', antes, novos).map((s) => [s.id, s.estado])).toEqual([
+    ['a', 'talvez'],
+    ['b', 'talvez'],
+  ])
+  expect(destrocar([antes, marca], 's1', undefined, novos).map((s) => s.id)).toEqual(['a', 'b'])
 })

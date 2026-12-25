@@ -32,7 +32,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
   const { midia, busca, andamento, falha, sons, trecho } = video
   const { tocador } = midia
   const { marcarAqui, fecharTrecho, moverTrecho, soltarTrecho, resolver, verParecidos } = sessao
-  const { confirmar, apagarMarca, tentarDeNovo } = sessao
+  const { confirmar, tirar, tentarDeNovo } = sessao
   const procurando = andamento != null
   const solto = trecho?.solto ?? null
   // Enquanto a pessoa arrasta, a lista não muda.
@@ -46,11 +46,16 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
   useSeguirAtual(raiz, atual, tocador)
   useAtalhos(tocador, procurando, sessao)
   const focarDepois = useFocoDepois(raiz, procurando, marcado?.id ?? null)
+  const aoVoltar = useCallback(
+    (id: string | undefined) =>
+      focarDepois(id ? `[data-som="${id}"]` : '.linha.atual .vai, [data-marcar]'),
+    [focarDepois],
+  )
 
   const itens = useMemo((): Item[] => {
     if (marcado?.solto) {
       const { solto } = marcado
-      const recusado = sons.find((s) => s.id === marcado.de)
+      const origem = sons.find((s) => s.id === marcado.de)
       return [
         {
           id: marcado.id,
@@ -64,10 +69,21 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
               busca={busca}
               trecho={marcado}
               procurando={procurando}
-              recusado={recusado && 'nome' in recusado ? recusado.nome : undefined}
+              recusado={origem && 'nome' in origem ? origem.nome : undefined}
               aoFechar={fecharTrecho}
-              aoEscolher={resolver}
-              aoPedir={() => resolver(null)}
+              aoEscolher={(som) => {
+                resolver(som, aoVoltar)
+                focarDesfazer()
+              }}
+              aoPedir={() => resolver(null, aoVoltar)}
+              aoTirar={
+                origem &&
+                (() => {
+                  tirar(origem, aoVoltar)
+                  fecharTrecho()
+                  focarDesfazer()
+                })
+              }
             />
           ),
         },
@@ -98,11 +114,12 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
               parecidos={busca ? 'Ver parecidos' : 'Abrir o trecho'}
               aoVerParecidos={() => verParecidos(som)}
               aoConfirmar={() => {
-                confirmar(som)
+                confirmar(som, aoVoltar)
                 focarDepois(`[data-som="${som.id}"]`)
+                focarDesfazer()
               }}
               aoApagar={() => {
-                apagarMarca(som)
+                tirar(som, aoVoltar)
                 if (!focarDesfazer()) focarDepois('[data-marcar]')
               }}
             />
@@ -128,8 +145,9 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
     tentarDeNovo,
     verParecidos,
     confirmar,
-    apagarMarca,
+    tirar,
     focarDepois,
+    aoVoltar,
   ])
 
   const classes = [
@@ -287,13 +305,7 @@ function Acoes(props: PropsDasAcoes) {
   if (som.estado === 'talvez')
     return (
       <div className="acoes">
-        <Botao
-          disabled={procurando}
-          aria-label={`Não é ${som.nome}, ver parecidos`}
-          onClick={aoVerParecidos}
-        >
-          Não é
-        </Botao>
+        <NaoE nome={som.nome} disabled={procurando} onClick={aoVerParecidos} />
         <Botao className="principal" aria-label={`É este: ${som.nome}`} onClick={aoConfirmar}>
           É este
         </Botao>
@@ -303,12 +315,24 @@ function Acoes(props: PropsDasAcoes) {
     )
   return (
     <div className="acoes">
+      <NaoE nome={som.nome} disabled={procurando} onClick={aoVerParecidos} />
       <CopiarNome nome={som.nome} />
       <AbrirPagina {...som} />
       <Salvar nome={som.nome} salvo={salvos.tem(som.pagina)} aoMudar={() => salvos.mudar(som)} />
     </div>
   )
 }
+
+interface PropsDoNaoE {
+  nome: string
+  disabled: boolean
+  onClick: () => void
+}
+const NaoE = ({ nome, ...resto }: PropsDoNaoE) => (
+  <Botao aria-label={`Não é ${nome}, ver parecidos`} {...resto}>
+    Não é
+  </Botao>
+)
 
 /** O teclado usa o botão de tocar; clicar na imagem é um atalho do mouse. */
 function Palco({ midia, parado }: { midia: Midia; parado: boolean }) {
