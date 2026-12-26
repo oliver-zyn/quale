@@ -17,10 +17,13 @@ test('os sons da abertura têm o nome do catálogo e o tom medido', async () => 
 })
 
 test('só as gravações com crédito estão no site, com no máximo 80 kB cada', () => {
-  const arquivos = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  const arquivos = ['src', 'public']
+    .flatMap((pasta) =>
+      readdirSync(pasta, { recursive: true, encoding: 'utf8' }).map((a) => `${pasta}/${a}`),
+    )
     .filter((a) => /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/.test(a))
     .map((a) => a.replaceAll('\\', '/'))
-  const comCredito = SONS_DA_ABERTURA.map((s) => `abertura/sons/${s.arquivo}.mp3`)
+  const comCredito = SONS_DA_ABERTURA.map((s) => `src/abertura/sons/${s.arquivo}.mp3`)
   expect(arquivos.toSorted()).toEqual(comCredito.toSorted())
-  for (const a of arquivos) expect(statSync(`src/${a}`).size, a).toBeLessThanOrEqual(80_000)
+  for (const a of arquivos) expect(statSync(a).size, a).toBeLessThanOrEqual(80_000)
 })

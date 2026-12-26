@@ -15,7 +15,7 @@ export async function abrirVideo(page: Page, arquivo: Parameters<Page['setInputF
 
 /**
  * Faz a busca responder o que está no caso. O site é o mesmo que vai ao ar: só o arquivo do Web Worker
- * é trocado, na rede. Com `param`, a busca para depois de tantos sons, até `seguirBusca`.
+ * é trocado, na rede. Com `param`, a busca para depois de tantos sons.
  */
 export const trocarBusca = (page: Page, caso = DEZ_SONS, param = 0) =>
   page.route(/\/trabalhador(-[\w-]+\.js|\.ts\?)/, (rota) =>
@@ -104,7 +104,8 @@ const semContraste = () => {
   for (const el of document.querySelectorAll('.bloco button')) {
     const a = brilho(cor(getComputedStyle(el).borderBottomColor))
     const b = brilho(fundo(el.parentElement))
-    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3) ruins.push(`contorno ${el.textContent}`)
+    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3)
+      ruins.push(`contorno ${el.textContent}`)
   }
   return ruins
 }
