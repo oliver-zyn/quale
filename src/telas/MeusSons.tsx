@@ -4,10 +4,10 @@ import { abrirLista, baixarLista } from '../lista/arquivo.ts'
 import type { Guarda } from '../lista/guarda.ts'
 import type { Leitura, SomSalvo } from '../lista/sons.ts'
 import { MAXIMO_DE_SONS } from '../lista/sons.ts'
-import { Bloco, Escala, setasNaMesa } from '../pecas/Bloco.tsx'
 import { AbrirPagina, Botao, Salvar, useCopiarNome } from '../pecas/Botoes.tsx'
-import { PainelDoSom } from '../pecas/PainelDoSom.tsx'
-import { useTons } from '../tons/useTons.ts'
+import { Item, setasNaLista } from '../pecas/Item.tsx'
+import { NomeDoSom } from '../pecas/NomeDoSom.tsx'
+import { useAltura } from '../pecas/useAltura.ts'
 import { avisar, focarDesfazer } from '../util/avisos.ts'
 import { plural, simples } from '../util/texto.ts'
 
@@ -29,8 +29,6 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
   const [procura, setProcura] = useState('')
   const [recusa, setRecusa] = useState<string | null>(null)
   const [escolha, setEscolha] = useState({ pagina: '', lugar: 0 })
-  const tomDe = useTons(sons.length > 0)
-  const copiar = useCopiarNome()
   const campo = useRef<HTMLInputElement>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
 
@@ -61,11 +59,11 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
 
   const achados = sons.filter((s) => simples(s.nome).includes(simples(procura.trim())))
   const videos = [...new Set(achados.map((s) => s.video))]
-  const naMesa = videos.flatMap((video) => achados.filter((s) => s.video === video))
+  const naTela = videos.flatMap((video) => achados.filter((s) => s.video === video))
   // Se o escolhido saiu da lista, a vez é de quem ficou no lugar dele.
   const escolhido =
-    naMesa.find((s) => s.pagina === escolha.pagina) ??
-    naMesa[Math.min(escolha.lugar, naMesa.length - 1)]
+    naTela.find((s) => s.pagina === escolha.pagina) ??
+    naTela[Math.min(escolha.lugar, naTela.length - 1)]
   const mensagem = recusa && (
     <p className="recusa" role="alert">
       {recusa}
@@ -74,7 +72,7 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
 
   if (!sons.length)
     return (
-      <div className="salvos">
+      <div className="salvos nada">
         <h1 ref={titulo} className="so-leitor" tabIndex={-1}>
           Meus sons
         </h1>
@@ -114,43 +112,24 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
         </div>
       </header>
       {mensagem}
-      {escolhido && (
-        <>
-          <PainelDoSom rotulo="Som escolhido" nome={escolhido.nome}>
-            <Botao className="cheio" {...copiar(escolhido.nome)} />
-            <AbrirPagina {...escolhido} />
-            <Salvar
-              nome={escolhido.nome}
-              salvo
-              aoMudar={() => {
-                setEscolha({ pagina: escolhido.pagina, lugar: naMesa.indexOf(escolhido) })
-                aoTirar(escolhido)
-                if (!focarDesfazer()) titulo.current?.focus({ preventScroll: true })
-              }}
-            />
-          </PainelDoSom>
-          <Escala />
-        </>
-      )}
       <div className="grupos">
         {videos.map((video) => (
           <section key={video} className="grupo">
             <h2>{video}</h2>
-            <ol className="mesa" onKeyDown={setasNaMesa}>
+            <ol onKeyDown={setasNaLista}>
               {achados
                 .filter((s) => s.video === video)
                 .map((som) => (
-                  <Bloco
+                  <Item
                     key={som.pagina}
-                    tom={tomDe(som.pagina)}
                     atual={som === escolhido}
                     onClick={() =>
-                      setEscolha({ pagina: som.pagina, lugar: naMesa.indexOf(som) })
+                      setEscolha({ pagina: som.pagina, lugar: naTela.indexOf(som) })
                     }
                   >
                     <Miniatura imagem={som.miniatura} />
                     <span className="nome">{som.nome}</span>
-                  </Bloco>
+                  </Item>
                 ))}
             </ol>
           </section>
@@ -169,7 +148,38 @@ export function MeusSons({ guarda, temVideo, aoVoltar, aoTirar }: Props) {
           </div>
         )}
       </div>
+      {escolhido && (
+        <Escolhido
+          som={escolhido}
+          aoTirar={() => {
+            setEscolha({ pagina: escolhido.pagina, lugar: naTela.indexOf(escolhido) })
+            aoTirar(escolhido)
+            if (!focarDesfazer()) titulo.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+/** O som escolhido e o que fazer com ele. No celular fica preso embaixo, por cima da página. */
+function Escolhido({ som, aoTirar }: { som: SomSalvo; aoTirar: () => void }) {
+  const ref = useRef<HTMLElement>(null)
+  useAltura(ref, '--alt-painel')
+  const copiar = useCopiarNome()
+  return (
+    <section ref={ref} className="lupa solta" aria-label="Som escolhido">
+      <Miniatura imagem={som.miniatura} />
+      <div className="dizeres">
+        <NomeDoSom nome={som.nome} />
+        <p className="de-onde">Em {som.video}</p>
+        <div className="acoes">
+          <Botao className="cheio" {...copiar(som.nome)} />
+          <AbrirPagina {...som} />
+          <Salvar nome={som.nome} salvo aoMudar={aoTirar} />
+        </div>
+      </div>
+    </section>
   )
 }
 

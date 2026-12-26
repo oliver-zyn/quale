@@ -57,20 +57,19 @@ interface Props {
   aoTirar: (() => void) | undefined
 }
 
-/** A pergunta sobre o trecho marcado. Fica no lugar da mesa. */
+/** A pergunta sobre o trecho marcado. Fica na lupa, no lugar do som. */
 export function PainelDoTrecho(props: Props) {
   const { midia, busca, trecho, procurando, recusado, aoFechar, aoEscolher, aoPedir, aoTirar } =
     props
   const [pedindo, setPedindo] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
-  const secao = useRef<HTMLElement>(null)
   const { candidatos, faltam } = useCandidatos(busca, midia, trecho)
   const lista = Array.isArray(candidatos) ? candidatos.filter((c) => c.nome !== recusado) : []
   const nada = Array.isArray(candidatos) && !lista.length
 
   useEffect(() => {
     titulo.current!.focus({ preventScroll: true })
-    secao.current!.scrollIntoView({ block: 'start' })
+    window.scrollTo(0, 0)
   }, [])
 
   const pergunta = pedindo
@@ -83,7 +82,7 @@ export function PainelDoTrecho(props: Props) {
   const ouvirPrimeiro = !pedindo && (!busca || !nada)
 
   return (
-    <section ref={secao} className="painel" aria-label="Trecho marcado">
+    <section className="painel" aria-label="Trecho marcado">
       <header>
         <h2 ref={titulo} className="nome titulo" tabIndex={-1}>
           {pergunta}
@@ -94,7 +93,7 @@ export function PainelDoTrecho(props: Props) {
           onClick={aoFechar}
         />
       </header>
-      <p className="faixa">
+      <p className="ouvir">
         <Botao
           className={ouvirPrimeiro ? 'cheio' : undefined}
           onClick={() => midia.tocador.tocarTrecho(trecho)}
@@ -141,7 +140,7 @@ export function PainelDoTrecho(props: Props) {
               ))}
             </ol>
           )}
-          <p className="fim">
+          <p className="pe">
             {lista.length > 0 && 'Nenhum destes?'}
             <Botao className={nada ? 'cheio' : undefined} onClick={() => setPedindo(true)}>
               Pedir para incluir
@@ -222,7 +221,7 @@ function Pedido({ midia, trecho, voltar, aoVoltar, aoPedir }: PropsDoPedido) {
           />
         </>
       )}
-      <div className="fim">
+      <div className="pe">
         <button className="bt cheio" type="submit">
           Copiar pedido
         </button>

@@ -5,6 +5,7 @@ import type { SomSalvo } from './lista/sons.ts'
 import { MAXIMO_DE_SONS } from './lista/sons.ts'
 import { Avisos } from './pecas/Avisos.tsx'
 import { Botao } from './pecas/Botoes.tsx'
+import { Volume } from './pecas/Volume.tsx'
 import { NOME } from './site.ts'
 import { Creditos } from './telas/Creditos.tsx'
 import { Inicio } from './telas/Inicio.tsx'
@@ -126,6 +127,7 @@ export function App({ busca, guarda }: Props) {
         >
           {NOME}
         </a>
+        {rota === 'inicio' && !recusa && <Volume />}
         <nav aria-label="Principal">
           {temVideo && (rota === 'inicio' ? recusa : rota !== 'video') && (
             <Botao className="puro" onClick={() => irPara('video')}>

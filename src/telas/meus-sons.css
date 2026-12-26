@@ -1,18 +1,28 @@
 .salvos {
   padding: 0 var(--margem) var(--esp-6);
 }
+.salvos:not(.nada) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--larg-painel-salvo);
+  align-items: start;
+  column-gap: var(--vao-video);
+}
+.cabeca-salvos,
+.salvos > .recusa {
+  grid-column: 1 / -1;
+}
 .cabeca-salvos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-2) var(--esp-4);
-  margin-bottom: var(--esp-3);
+  margin-bottom: var(--esp-4);
 }
 .procura {
-  flex: 1 1 var(--larg-bloco-salvo);
+  flex: 1 1 0;
   max-width: var(--larg-campo);
   min-height: var(--alt-toque);
-  padding: 0 var(--raio-bloco);
+  padding: 0 var(--raio-do-painel);
   border: var(--traco) solid var(--cor-contorno);
   border-radius: var(--raio);
   background: none;
@@ -27,42 +37,30 @@
   margin-left: auto;
   margin-right: calc(var(--esp-2) * -1);
 }
+.nada .ferramentas {
+  margin-left: calc(var(--esp-2) * -1);
+}
 .recusa {
   margin-bottom: var(--esp-3);
   color: var(--cor-texto);
 }
-.salvos .painel-do-som {
-  z-index: 3;
-  min-height: 0;
-  background: var(--cor-superficie);
-}
-.salvos > .escala {
-  justify-content: flex-end;
-  min-height: var(--alt-toque);
-}
 .grupos {
+  grid-column: 1;
   display: grid;
-  gap: var(--esp-4);
+  gap: var(--esp-5);
 }
 .grupo h2 {
+  margin-bottom: var(--esp-2);
   overflow-wrap: anywhere;
 }
-.grupo .mesa {
-  --larg-bloco: var(--larg-bloco-salvo);
-  --alt-bloco: 0;
-  grid-auto-rows: auto;
-  margin: 0 calc(var(--esp-2) * -1);
+.grupo ol {
+  margin: 0 calc((var(--esp-1) + var(--larg-do-aro)) * -1);
 }
-.grupo .bloco button {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--esp-3);
-  padding: var(--esp-2);
+.grupo .item button {
+  padding: var(--esp-1);
 }
 .grupo .nome {
-  min-width: 0;
-  font-size: var(--texto-bloco);
+  font-size: var(--texto-item-salvo);
 }
 .mini {
   width: var(--larg-mini);
@@ -72,18 +70,45 @@
   object-fit: cover;
   background: var(--cor-superficie);
 }
+/* Preso logo abaixo do lugar do aviso, que não o cobre. */
+.salvos > .lupa {
+  grid-column: 2;
+  position: sticky;
+  top: var(--alt-topo);
+  display: flex;
+  gap: var(--dentro);
+  padding: var(--dentro);
+}
+.salvos > .lupa .mini {
+  width: var(--larg-mini-grande);
+  height: var(--alt-mini-grande);
+}
+.salvos .dizeres {
+  flex: 1;
+  min-width: 0;
+}
+.salvos .dizeres .nome {
+  font-size: var(--texto-salvo);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.salvos .dizeres .nome.comprido {
+  font-size: var(--texto-salvo-comprido);
+}
+.de-onde {
+  margin: var(--esp-2) 0 var(--esp-4);
+  overflow-wrap: anywhere;
+}
 
-@media (min-width: 761px) {
-  .salvos .painel-do-som {
-    position: sticky;
-    top: var(--esp-2);
-    border-radius: var(--raio-grande);
-    box-shadow: 0 0 0 var(--esp-2) var(--cor-fundo);
+@media (max-width: 1099px) {
+  .salvos > .lupa .mini {
+    display: none;
   }
 }
 @media (max-width: 760px) {
-  .salvos {
-    padding-bottom: calc(var(--alt-painel) + var(--lugar-do-aviso) + var(--esp-3));
+  .salvos:not(.nada) {
+    display: block;
+    padding-bottom: calc(var(--alt-painel) + var(--esp-5));
   }
   .procura {
     flex-basis: 100%;
@@ -91,5 +116,24 @@
   }
   .cabeca-salvos .ferramentas {
     margin: 0 calc(var(--esp-2) * -1);
+  }
+  .salvos > .lupa {
+    position: fixed;
+    top: auto;
+    left: var(--esp-2);
+    right: var(--esp-2);
+    bottom: var(--esp-2);
+    z-index: 4;
+  }
+  .de-onde {
+    margin: var(--esp-1) 0 var(--esp-2);
+  }
+  .salvos .acoes {
+    justify-content: space-between;
+  }
+  .salvos .acoes .cheio {
+    flex: 0 1 var(--larg-acao);
+    min-height: var(--alt-acao);
+    border-radius: calc(var(--alt-acao) / 2);
   }
 }
