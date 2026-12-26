@@ -163,3 +163,56 @@ export const UM_MINUTO: Caso = {
   ],
   parecidos: [],
 }
+
+const plim = som('correct (ding)', 'correct-ding')
+const caixa = som('Cash Register', 'cash-register')
+const pop = som('Pop Sound Effect', 'pop-sound-effect-51934')
+
+/** Três sons em 35 segundos. */
+export const TRES_SONS: Caso = {
+  video: 'meio-minuto.mp4',
+  duracao: 35,
+  sons: [
+    { t: 3.2, dur: 1.4, som: cano },
+    { t: 14.7, dur: 0.5, som: vento, talvez: true },
+    { t: 28.1, dur: 2.9, som: rufo },
+  ],
+  parecidos: [],
+}
+
+/** Oito sons em 35 segundos, com um repetido só duas vezes. */
+export const OITO_SONS: Caso = {
+  video: 'meio-minuto.mp4',
+  duracao: 35,
+  sons: [
+    {
+      t: 0.4,
+      dur: 2,
+      som: som('To Be Continued (Short) | Roundabout', 'to-be-continued-short-roundabout-88137'),
+    },
+    { t: 4.6, dur: 0.6, som: plim },
+    { t: 21.2, dur: 0.6, som: plim },
+    { t: 23.8, dur: 0.4, som: bonk, talvez: true },
+    { t: 26.2, dur: 1.6, som: boom },
+    { t: 31.3, dur: 1.2, som: grito, talvez: true },
+    { t: 34, dur: 0.4, som: pop },
+    { t: 34.4, dur: 0.6, som: caixa },
+  ],
+  parecidos: [],
+}
+
+/** 36 sons em 15:56, num vídeo deitado: três deles se repetem muito, e "bonk meme" é sempre "Talvez". */
+export const QUINZE_MINUTOS: Caso = {
+  video: 'quinze-minutos.mp4',
+  duracao: 956,
+  sons: [
+    ...[76.2, 191.5, 266, 393.1, 559, 581.4, 682.9, 711.2, 784].map((t) => ({ t, dur: 1.1, som: caixa })),
+    ...[121.3, 240.8, 362.5, 500.1, 648.6].map((t) => ({ t, dur: 0.6, som: plim })),
+    ...[102, 330.4, 455.7, 834.2].map((t) => ({ t, dur: 0.3, som: bonk, talvez: true as const })),
+    ...UM_MINUTO.sons
+      .filter((s) => ![caixa, bonk].includes(s.som))
+      .slice(0, 18)
+      .map((s, i) => ({ ...s, t: 23.4 + i * 50.3 })),
+  ].toSorted((a, b) => a.t - b.t),
+  parecidos: [],
+}

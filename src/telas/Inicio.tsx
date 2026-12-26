@@ -1,14 +1,20 @@
 import './inicio.css'
-import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { SONS_DA_ABERTURA } from '../abertura/sons.ts'
 import { Toque } from '../abertura/toque.ts'
 import { FRASE_SEM_BUSCA } from '../busca/ligada.ts'
 import { LIMITE_INTEIRO_MB, LIMITE_INTEIRO_MINUTOS } from '../midia/leitura.ts'
 import type { MotivoDaRecusa } from '../midia/recusa.ts'
 import { ACEITOS, LIMITE_GB, LIMITE_MINUTOS } from '../midia/video.ts'
-import { Bloco, Escala, setasNaMesa } from '../pecas/Bloco.tsx'
+import { Contorno } from '../pecas/Contorno.tsx'
+import { setasNaLista } from '../pecas/Item.tsx'
+import { barra, useDesenho } from '../pecas/useDesenho.ts'
 import { DESCRICAO } from '../site.ts'
 import { avisar, dizer } from '../util/avisos.ts'
+import { cor, medida } from '../util/medida.ts'
+import { calmo } from '../util/movimento.ts'
+import { prende } from '../util/numeros.ts'
 import type { Recusa } from './useSessao.ts'
 
 const RECUSAS: Record<MotivoDaRecusa, (arquivo: string) => [titulo: string, texto: string]> = {
@@ -58,70 +64,157 @@ interface Props {
 }
 
 export function Inicio({ recusa, buscaLigada, aoEscolher, aoVerCreditos }: Props) {
-  const [frase, texto] = recusa
-    ? RECUSAS[recusa.motivo](recusa.arquivo)
-    : ['Qual é o nome daquele som?', DESCRICAO]
-  const noToque = window.matchMedia(NO_TOQUE).matches
-
+  if (!recusa)
+    return (
+      <Abertura buscaLigada={buscaLigada} aoEscolher={aoEscolher} aoVerCreditos={aoVerCreditos} />
+    )
+  const [titulo, texto] = RECUSAS[recusa.motivo](recusa.arquivo)
   return (
-    <div className={`abertura${recusa ? ' recusado' : ''}`}>
-      <div className="tampa">
-        <div className="fala" role={recusa ? 'alert' : undefined}>
-          <h1>{frase}</h1>
+    <div className="abertura recusado">
+      <section className="lupa solta">
+        <div className="fala" role="alert">
+          <h1>{titulo}</h1>
           <p>{texto}</p>
-          {!recusa && !buscaLigada && <p>{FRASE_SEM_BUSCA}</p>}
         </div>
-        <section className="escolha" aria-label="Escolher o vídeo">
-          <input
-            type="file"
-            id="arquivo"
-            className="so-leitor"
-            accept={ACEITOS}
-            onChange={(e) => {
-              const arquivo = e.target.files?.[0]
-              // Sem limpar, escolher o mesmo arquivo de novo não avisa.
-              e.target.value = ''
-              if (arquivo) aoEscolher(arquivo)
-            }}
-          />
-          {!noToque && <p className="solte">Solte o vídeo aqui</p>}
-          <label className="bt cheio" htmlFor="arquivo">
-            {recusa ? 'Escolher outro vídeo' : 'Escolher vídeo'}
-          </label>
-          <p>O vídeo não sai do seu {noToque ? 'celular' : 'computador'}.</p>
-        </section>
-      </div>
-      {!recusa && <Demonstracao aoVerCreditos={aoVerCreditos} />}
+        <Escolha rotulo="Escolher outro vídeo" aoEscolher={aoEscolher} />
+      </section>
     </div>
   )
 }
 
-/** Quanto cada botão fica aceso no passeio da abertura, em milissegundos. */
+interface PropsDaEscolha {
+  rotulo: string
+  aoEscolher: (arquivo: File) => void
+}
+function Escolha({ rotulo, aoEscolher }: PropsDaEscolha) {
+  const noToque = window.matchMedia(NO_TOQUE).matches
+  return (
+    <section className="escolha" aria-label="Escolher o vídeo">
+      <input
+        type="file"
+        id="arquivo"
+        className="so-leitor"
+        accept={ACEITOS}
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0]
+          // Sem limpar, escolher o mesmo arquivo de novo não avisa.
+          e.target.value = ''
+          if (arquivo) aoEscolher(arquivo)
+        }}
+      />
+      <label className="bt cheio" htmlFor="arquivo">
+        {rotulo}
+        {!noToque && <small>ou solte o arquivo aqui</small>}
+      </label>
+      <p>O vídeo não sai do seu {noToque ? 'celular' : 'computador'}.</p>
+    </section>
+  )
+}
+
+/** Quanto a lupa fica em cada som no passeio da abertura, em milissegundos. */
 const PASSEIO = 420
 /** Um arquivo que chega antes disto, em milissegundos, não mostra "Carregando". */
 const PACIENCIA = 250
+/** O som em que a lupa descansa. No celular, um dos que aparecem sem rolar. */
+const descanso = () => (window.matchMedia('(max-width: 760px)').matches ? 1 : 5)
 
-/** Uma mesa que toca de verdade, com as gravações da abertura. */
-function Demonstracao({ aoVerCreditos }: { aoVerCreditos: () => void }) {
-  const [aceso, setAceso] = useState(-1)
+/** Uma lupa que toca de verdade, com as gravações da abertura. */
+function Abertura({ buscaLigada, aoEscolher, aoVerCreditos }: Omit<Props, 'recusa'>) {
+  const fila = useRef<HTMLOListElement>(null)
+  const painel = useRef<HTMLElement>(null)
+  const { apontado, tocando, dura, esperando, apertar } = useExemplos(fila)
+  return (
+    <div className="abertura">
+      <h2 className="so-leitor">Sons de exemplo</h2>
+      <ol ref={fila} className="exemplos" onKeyDown={setasNaLista}>
+        {SONS_DA_ABERTURA.map(({ nome, forma }, i) => (
+          <li
+            key={nome}
+            className={`exemplo${i === apontado ? ' atual' : ''}${i === tocando ? ' tocando' : ''}`}
+          >
+            <button
+              type="button"
+              aria-busy={i === esperando}
+              aria-label={`${i === esperando ? 'Carregando' : 'Tocar'} o exemplo ${nome}`}
+              onClick={() => void apertar(i)}
+            >
+              <Forma
+                forma={forma}
+                atual={i === apontado}
+                dura={i === tocando && !calmo() ? dura : 0}
+              />
+              <span className="rotulo">
+                <span className="nome">{nome}</span>
+                {i === esperando && <span className="esperando">Carregando</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <section ref={painel} className="lupa">
+        <div className="fala">
+          <h1>Qual é o nome daquele som?</h1>
+          <p>{DESCRICAO}</p>
+          {!buscaLigada && <p>{FRASE_SEM_BUSCA}</p>}
+          <p className="resposta">
+            Este se chama <b>{SONS_DA_ABERTURA[apontado]!.nome}</b>
+          </p>
+        </div>
+        <Escolha rotulo="Escolher vídeo" aoEscolher={aoEscolher} />
+      </section>
+      <p className="rodape">
+        Aperte um som para ouvir.{' '}
+        <a
+          className="link-dos-creditos"
+          href="#creditos"
+          onClick={(e) => {
+            e.preventDefault()
+            aoVerCreditos()
+          }}
+        >
+          Créditos dos sons
+        </a>
+      </p>
+      <Contorno
+        onda={fila}
+        painel={painel}
+        pedaco={String(apontado)}
+        pontas={(onda) => {
+          // Rolada para fora da tela, a onda de agora fica apontada pela borda.
+          const r = onda.children[apontado]!.getBoundingClientRect()
+          const { left, width } = onda.getBoundingClientRect()
+          return [prende(r.left - left, 0, width), prende(r.right - left, 0, width)]
+        }}
+      />
+    </div>
+  )
+}
+
+/** Os sons de exemplo: qual está na lupa, qual toca e qual ainda baixa. -1 é nenhum. */
+function useExemplos(fila: RefObject<HTMLOListElement | null>) {
+  const [apontado, setApontado] = useState(descanso)
+  const [{ tocando, dura }, setTocando] = useState({ tocando: -1, dura: 0 })
   const [esperando, setEsperando] = useState(-1)
   const passeio = useRef(0)
   const toque = useRef<Toque | null>(null)
-  /** O último botão apertado. `baixando` até o som começar. */
+  /** O último som apertado. `baixando` até ele começar. */
   const pedido = useRef({ qual: -1, baixando: false, controle: new AbortController() })
 
-  // Ao abrir, os botões acendem um a um, uma vez só, para mostrar que são de apertar.
+  // Ao abrir, a lupa passa uma vez só pelos sons à vista, para mostrar que são de apertar.
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (calmo()) return
+    const lugar = fila.current!
+    const { right } = lugar.getBoundingClientRect()
+    const cabem = [...lugar.children].filter((el) => el.getBoundingClientRect().right <= right + 1)
     let i = 0
     const passo = () => {
-      const acabou = i === SONS_DA_ABERTURA.length
-      setAceso(acabou ? -1 : i++)
+      const acabou = i >= cabem.length
+      setApontado(acabou ? descanso() : i++)
       if (!acabou) passeio.current = window.setTimeout(passo, PASSEIO)
     }
     passeio.current = window.setTimeout(passo, PASSEIO)
     return () => clearTimeout(passeio.current)
-  }, [])
+  }, [fila])
   useEffect(
     () => () => {
       pedido.current.controle.abort()
@@ -141,7 +234,14 @@ function Demonstracao({ aoVerCreditos }: { aoVerCreditos: () => void }) {
     const { signal: sinal } = este.controle
     const { nome, arquivo } = SONS_DA_ABERTURA[qual]!
     clearTimeout(passeio.current)
-    setAceso(qual)
+    setApontado(qual)
+    fila.current!.children[qual]!.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: calmo() ? 'auto' : 'smooth',
+    })
+    // Aceso desde já: se o arquivo demorar, a pessoa vê que o toque valeu.
+    setTocando({ tocando: qual, dura: 0 })
     setEsperando(-1)
     const demora = setTimeout(() => {
       setEsperando(qual)
@@ -154,46 +254,50 @@ function Demonstracao({ aoVerCreditos }: { aoVerCreditos: () => void }) {
     }
     try {
       toque.current ??= new Toque()
-      await toque.current.tocar(arquivo, sinal, chegou)
+      await toque.current.tocar(arquivo, sinal, (dura) => {
+        chegou()
+        if (!sinal.aborted) setTocando({ tocando: qual, dura })
+      })
     } catch {
       chegou()
       if (!sinal.aborted) avisar(`Não deu para tocar ${nome}. Confira a internet e tente de novo`)
     }
-    if (!sinal.aborted) setAceso(-1)
+    if (!sinal.aborted) setTocando({ tocando: -1, dura: 0 })
   }
+  return { apontado, tocando, dura, esperando, apertar }
+}
 
-  return (
-    <section className="demonstracao" aria-labelledby="sons-de-exemplo">
-      <div className="linha-cabeca">
-        <h2 id="sons-de-exemplo">Sons de exemplo. Aperte para ouvir.</h2>
-        <Escala />
-      </div>
-      <ol className="mesa" onKeyDown={setasNaMesa}>
-        {SONS_DA_ABERTURA.map(({ nome, tom }, i) => (
-          <Bloco
-            key={nome}
-            tom={tom}
-            atual={i === aceso}
-            aria-current={undefined}
-            aria-busy={i === esperando}
-            aria-label={`${i === esperando ? 'Carregando' : 'Tocar'} o exemplo ${nome}`}
-            onClick={() => void apertar(i)}
-          >
-            <span className="nome">{nome}</span>
-            {i === esperando && <span className="esperando">Carregando</span>}
-          </Bloco>
-        ))}
-      </ol>
-      <a
-        className="link-dos-creditos"
-        href="#creditos"
-        onClick={(e) => {
-          e.preventDefault()
-          aoVerCreditos()
-        }}
-      >
-        Créditos dos sons
-      </a>
-    </section>
+interface PropsDaForma {
+  forma: string
+  atual: boolean
+  /** Quantos segundos a onda leva para acender, ou 0 para ficar parada. */
+  dura: number
+}
+/** A onda de um som de exemplo. Enquanto ele toca, ela acende da esquerda para a direita. */
+function Forma({ forma, atual, dura }: PropsDaForma) {
+  const comeco = useRef(0)
+  useEffect(() => {
+    comeco.current = performance.now()
+  }, [dura])
+  const ref = useDesenho(
+    useCallback(
+      (c, l, a) => {
+        const passo = medida('--passo-da-onda')
+        const grossura = medida('--barra-da-onda')
+        const [longe, perto, viva] = [cor('--cor-onda'), cor('--cor-lente'), cor('--cor-lente-som')]
+        const n = Math.floor(l / passo)
+        const tocou = dura ? (performance.now() - comeco.current) / 1000 / dura : 1
+        for (let i = 0; i < n; i++) {
+          const de = Math.floor((i * forma.length) / n)
+          const ate = Math.max(de + 1, Math.floor(((i + 1) * forma.length) / n))
+          const pico = Math.max(...[...forma.slice(de, ate)].map((v) => parseInt(v, 36))) / 35
+          const tinta = !atual ? longe : i / n <= tocou ? viva : perto
+          barra(c, i * passo, Math.max(grossura, pico * a), a, grossura, tinta)
+        }
+      },
+      [forma, atual, dura],
+    ),
+    dura > 0,
   )
+  return <canvas ref={ref} aria-hidden="true" />
 }

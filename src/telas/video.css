@@ -1,4 +1,4 @@
-/* A folha ocupa a janela: a mesa rola sozinha, e o vídeo, a onda e as ações ficam à vista. */
+/* A folha ocupa a janela: a lista rola sozinha, e o vídeo, a onda e a lupa ficam à vista. */
 .folha {
   --alt-util: calc(100dvh - var(--alt-topo));
   --larg-lado: min(
@@ -9,15 +9,16 @@
       calc((var(--alt-util) - var(--resto-do-video)) * var(--proporcao, 0.5625))
     )
   );
+  position: relative;
+  isolation: isolate;
   height: var(--alt-util);
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--larg-lado);
-  grid-template-areas: 'leitura lado' 'tampo lado';
+  grid-template:
+    auto var(--alt-do-vao) minmax(auto, 1fr) minmax(var(--alt-lista-minima), auto) /
+    minmax(0, 1fr) var(--larg-lado);
+  grid-template-areas: 'faixa lado' '. lado' 'lupa lado' 'indice lado';
   column-gap: var(--vao-video);
   padding: 0 var(--margem) var(--esp-3);
-}
-.aparelho {
-  display: contents;
 }
 .lado {
   grid-area: lado;
@@ -27,26 +28,39 @@
   aspect-ratio: var(--proporcao, 9 / 16);
   width: 100%;
   max-height: calc(var(--alt-util) - var(--resto-do-video));
-  border-radius: var(--raio-bloco);
+  border-radius: var(--raio-pequeno);
   overflow: hidden;
-  background: var(--cor-superficie);
+  background: var(--cor-palco);
   cursor: pointer;
+}
+.palco:empty {
+  background: var(--cor-superficie);
 }
 .palco > * {
   width: 100%;
   height: 100%;
 }
+.procurando .palco {
+  cursor: default;
+}
 .controles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--esp-1);
+  gap: 0 var(--esp-1);
   margin-top: var(--esp-2);
 }
+.controles .tocar {
+  margin-left: calc(var(--esp-2) * -1);
+}
 .relogio {
-  flex: 1;
+  flex: 1 0 auto;
   margin-left: var(--esp-1);
   white-space: nowrap;
+}
+.controles .volume {
+  flex: 1 1 var(--larg-volume-minima);
+  max-width: var(--larg-volume);
 }
 .agora {
   color: var(--cor-texto);
@@ -60,37 +74,60 @@
   color: var(--cor-texto);
   white-space: nowrap;
 }
-.marcando .marcar,
-.sem-sons .marcar {
-  display: none;
-}
 
-.leitura {
-  grid-area: leitura;
-  min-width: 0;
-  padding-bottom: var(--esp-3);
-  border-radius: var(--raio-grande);
-  background: var(--cor-superficie);
-}
 .trilha {
   position: relative;
-  height: var(--alt-trilha);
-  margin: 0 var(--esp-4);
+  isolation: isolate;
   cursor: crosshair;
   user-select: none;
+  -webkit-user-select: none;
   /* De lado, o dedo anda no vídeo; para cima e para baixo, rola a página. */
   touch-action: pan-y;
 }
-.trilha:first-child {
-  margin-top: var(--esp-3);
+.faixa {
+  grid-area: faixa;
+  height: var(--alt-da-faixa);
 }
 .onda {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+.faixa:has(.minutos) {
+  margin-top: var(--alt-dos-minutos);
+}
+.minutos {
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--alt-dos-minutos);
+  pointer-events: none;
+}
+.minutos span {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--p) * 100%);
+  height: var(--esp-1);
+  border-left: var(--traco-fino) solid var(--cor-contorno);
+}
+.minutos .com-hora {
+  height: 100%;
+  padding-left: var(--esp-1);
+  font-size: var(--texto-menor);
+  line-height: 1;
+}
+.minutos .no-fim {
+  padding: 0 var(--esp-1) 0 0;
+  border-left: 0;
+  border-right: var(--traco-fino) solid var(--cor-contorno);
+  transform: translateX(-100%);
 }
 .agulha,
 .ponta {
   position: absolute;
+  z-index: 2;
   top: 0;
   bottom: 0;
   touch-action: none;
@@ -113,10 +150,14 @@
   left: calc((var(--pega) - var(--traco-forte)) / 2);
   width: var(--traco-forte);
   border-radius: var(--traco);
-  background: var(--cor-texto);
+  background: var(--cor-agulha);
 }
-/* De perto, a onda pode não mostrar o instante em que o vídeo está. */
-.agulha.fora::before {
+/* De perto, a onda pode não mostrar o instante da agulha nem o das pontas. */
+.fora {
+  pointer-events: none;
+}
+.fora::before,
+.fora::after {
   visibility: hidden;
 }
 .procurando .agulha {
@@ -171,51 +212,189 @@
   pointer-events: none;
 }
 
-.tampo {
-  grid-area: tampo;
+.folha > .lupa {
+  grid-area: lupa;
+  display: flex;
+  flex-direction: column;
+}
+.lente {
+  flex: 1 0 var(--alt-da-lente);
+}
+.folha:has(.cheia) .lente {
+  flex-basis: var(--alt-da-lente-cheia);
+}
+.folha .dizeres {
+  padding: var(--esp-2) var(--dentro) var(--esp-4);
+}
+.linha-de-cima {
+  display: flex;
+  align-items: center;
+  min-height: var(--alt-controle);
+}
+.linha-de-cima .instante {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qual {
+  margin: 0 var(--esp-3) 0 auto;
+}
+.folha .dizeres > .nome {
+  font-size: var(--texto-nome);
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+.folha .dizeres > .nome.comprido {
+  font-size: var(--texto-nome-comprido);
+}
+.folha .dizeres > .nome.ninguem {
+  font-size: var(--texto-ninguem);
+  font-weight: var(--peso);
+  letter-spacing: 0;
+  color: var(--cor-texto-2);
+}
+.vezes {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-1);
+  margin-top: var(--esp-2);
+}
+.vezes > span {
+  flex: none;
+}
+.horas {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+.horas .bt,
+.tambem .bt {
+  text-decoration: underline;
+  text-underline-offset: var(--sublinhado);
+}
+.horas .bt[aria-current] {
+  border-color: var(--cor-contorno);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+.embaixo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-4);
+  margin-top: var(--esp-3);
+}
+.tambem {
+  display: flex;
+  align-items: center;
+}
+
+.indice {
+  grid-area: indice;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  margin: var(--esp-3) calc(var(--esp-2) * -1) 0;
-  overflow-y: auto;
-  scrollbar-color: var(--cor-contorno) transparent;
-  scroll-padding: var(--esp-4);
-}
-.tampo > :not(.mesa) {
-  margin: 0 var(--esp-2);
+  margin-top: var(--esp-2);
 }
 .cabeca {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--esp-2);
+  min-height: var(--alt-toque);
+}
+.resumo {
+  flex: 1 1 var(--larg-coluna-cheia);
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.cabeca .sem-busca {
+.sem-busca {
   color: var(--cor-texto);
 }
-/* Os botões encolhem até caber na janela. Passando do menor tamanho, a mesa rola. */
-.tampo > .mesa {
+.marcar {
+  margin-left: auto;
+}
+.mais .ic {
+  margin-left: var(--esp-1);
+}
+/* Longe dos sons, a ação da vez na lupa já é marcar. */
+.longe .marcar:not(:focus-visible) {
+  visibility: hidden;
+}
+.rolo {
+  --some-antes: 0%;
+  --some-depois: 0%;
   min-height: 0;
+  margin: 0 calc((var(--esp-3) + var(--larg-do-aro)) * -1);
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* O nome que passa da borda some aos poucos, junto do botão "Mais". */
+  mask-image: linear-gradient(
+    transparent,
+    var(--cor-palco) var(--some-antes),
+    var(--cor-palco) calc(100% - var(--some-depois)),
+    transparent
+  );
 }
-.mesa.curta {
-  --larg-bloco: var(--larg-bloco-curta);
-  --alt-bloco: var(--alt-bloco-curta);
-  --alt-bloco-maxima: var(--alt-bloco-maxima-curta);
-  --texto-bloco: var(--texto-bloco-curta);
+.tem-antes {
+  --some-antes: var(--alt-da-sombra);
 }
-.mesa.cheia {
-  --larg-bloco: var(--larg-bloco-cheia);
-  --alt-bloco: var(--alt-bloco-cheia);
-  --texto-bloco: var(--texto-bloco-cheia);
+.tem-mais {
+  --some-depois: var(--alt-da-sombra);
 }
-.procurando .bloco {
-  animation: surge var(--surge);
+.itens {
+  columns: var(--larg-coluna);
+  column-gap: var(--esp-2);
 }
-@keyframes surge {
-  from {
-    transform: scale(0.8);
-  }
+.itens .item {
+  break-inside: avoid;
+}
+.itens .item button {
+  min-height: var(--alt-item);
+}
+.itens .nome {
+  font-size: var(--texto-item);
+}
+.itens .instante {
+  flex: none;
+  min-width: var(--larg-hora);
+  color: var(--cor-texto-2);
+}
+.horas-largas .itens .instante {
+  min-width: var(--larg-hora-larga);
+}
+.curta .itens {
+  columns: 2 var(--larg-coluna-curta);
+}
+.curta .itens .item button {
+  min-height: var(--alt-item-curta);
+}
+.curta .itens .nome {
+  font-size: var(--texto-item-curta);
+}
+.cheia .itens {
+  columns: var(--larg-coluna-cheia);
+}
+.cheia .itens .item button {
+  min-height: var(--alt-item-cheia);
+  padding-block: 0;
+}
+.cheia .itens .nome {
+  font-size: var(--texto-item-cheia);
+  line-height: 1.05;
 }
 
+.marcando > .lupa {
+  overflow-y: auto;
+  scrollbar-color: var(--cor-contorno) transparent;
+}
+.marcando .lente {
+  flex: none;
+  height: var(--alt-da-lente-marcando);
+}
 .painel header {
   display: flex;
   align-items: center;
@@ -223,15 +402,15 @@
   gap: var(--esp-2);
   min-height: var(--alt-toque);
 }
-.faixa,
-.fim:not(.ponta) {
+.ouvir,
+.pe {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--esp-2) var(--esp-3);
   margin-top: var(--esp-2);
 }
-.painel > p:not(.faixa, .fim) {
+.painel > p:not(.ouvir, .pe) {
   margin-top: var(--esp-3);
 }
 .cands {
@@ -244,18 +423,21 @@
   gap: var(--esp-1) var(--esp-4);
   min-height: var(--alt-candidato);
   padding: var(--esp-2) 0;
-  border-top: var(--traco-fino) solid var(--cor-controle);
+  border-top: var(--traco-fino) solid var(--cor-divisa);
 }
 .cands .nome {
   min-width: 0;
   font-size: var(--texto-candidato);
+}
+.cands .acoes {
+  flex: none;
+  gap: var(--esp-2);
 }
 .painel form {
   display: grid;
   gap: var(--esp-3);
   max-width: var(--larg-texto);
   margin-top: var(--esp-4);
-  padding-bottom: var(--esp-2);
 }
 .painel textarea {
   width: 100%;
@@ -274,10 +456,20 @@
   color: var(--cor-texto);
 }
 
-@media (max-width: 1099px), (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
-  .marcar {
-    order: 1;
-    flex: 1 0 100%;
+@media (min-width: 761px) {
+  .folha.sem-sons {
+    grid-template-rows: auto var(--alt-do-vao) minmax(auto, 1fr) auto;
+  }
+  .folha.marcando {
+    grid-template-rows: auto var(--alt-do-vao) minmax(0, 1fr) auto;
+  }
+}
+/* Com o vídeo deitado, a lista vai para baixo dele, e a lupa fica com a altura toda. */
+@media (min-width: 761px) {
+  .folha.deitado {
+    --larg-lado: min(var(--larg-video-deitado), 38vw);
+    grid-template-rows: auto var(--alt-do-vao) auto minmax(0, 1fr);
+    grid-template-areas: 'faixa lado' '. lado' 'lupa lado' 'lupa indice';
   }
 }
 /* Janela baixa, ou letra a 200%: a página rola inteira. */
@@ -286,82 +478,191 @@
     height: auto;
     min-height: var(--alt-util);
   }
-  .tampo {
+  .rolo {
     overflow: visible;
+    mask-image: none;
   }
 }
+/* Tudo numa tela só: o vídeo e a lista em cima, e a lupa embaixo, perto do polegar. */
 @media (max-width: 760px) {
   .folha {
-    display: block;
+    --alt-palco: min(
+      calc(var(--larg-video-pequeno) / var(--proporcao, 0.5625)),
+      calc(var(--larg-video-pequeno) * 16 / 9)
+    );
     height: auto;
-    /* O último botão rola até sair de trás do painel e do aviso. */
-    padding-bottom: calc(var(--alt-painel) + var(--lugar-do-aviso) + var(--esp-3));
+    min-height: var(--alt-util);
+    grid-template:
+      max(var(--alt-palco), var(--alt-lista-minima)) auto auto var(--alt-do-vao)
+      minmax(min-content, 1fr) / var(--larg-video-pequeno) minmax(0, 1fr);
+    grid-template-areas: 'palco indice' 'controles controles' 'faixa faixa' '. .' 'lupa lupa';
+    column-gap: var(--esp-1);
+    padding: 0 0 var(--esp-2);
   }
-  .aparelho {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    display: grid;
-    grid-template: auto auto auto / var(--larg-video-pequeno) var(--alt-toque) minmax(0, 1fr) var(
-        --alt-toque
-      );
-    grid-template-areas: 'video tocar relogio mudo' 'video onda onda onda' 'video marcar marcar marcar';
-    gap: var(--esp-2) var(--esp-2);
-    margin: 0 calc(var(--margem) * -1);
-    padding: var(--esp-3) var(--margem);
-    border-radius: 0 0 var(--raio-grande) var(--raio-grande);
-    background: var(--cor-superficie);
-  }
-  .lado,
-  .controles,
-  .leitura {
+  .lado {
     display: contents;
   }
   .palco {
-    grid-area: video;
-    height: var(--alt-video-pequeno);
+    grid-area: palco;
+    height: var(--alt-palco);
     aspect-ratio: auto;
+    border-radius: 0 var(--raio-pequeno) var(--raio-pequeno) 0;
   }
-  .palco > video {
-    object-fit: cover;
+  .controles {
+    grid-area: controles;
+    flex-wrap: nowrap;
+    margin: 0;
+    padding: var(--traco-forte) var(--margem);
   }
-  .tocar {
-    grid-area: tocar;
+  .controles .volume {
+    flex: 0 1 var(--larg-volume);
   }
-  .relogio {
-    grid-area: relogio;
-    align-self: center;
+  .faixa {
+    margin: 0 var(--margem);
   }
-  .mudo {
-    grid-area: mudo;
+  .folha > .lupa {
+    margin: 0 var(--esp-2);
   }
-  .marcar,
-  .buscando .bt {
-    grid-area: marcar;
+  .lente {
+    max-height: var(--alt-da-lente-maxima);
   }
-  .andamento {
-    grid-area: tocar / tocar / relogio / mudo;
-    align-self: center;
+  .folha .dizeres {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--dentro) var(--dentro);
   }
-  .trilha,
-  .trilha:first-child {
-    grid-area: onda;
+  .vezes {
+    gap: var(--esp-2);
+    margin-top: var(--esp-1);
+  }
+  .horas {
+    flex-wrap: nowrap;
+    margin-right: calc(var(--dentro) * -1);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .horas .bt {
+    flex: none;
+  }
+  .embaixo {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    margin-top: auto;
+    padding-top: var(--esp-2);
+  }
+  .tambem {
+    flex-wrap: wrap;
+  }
+  .embaixo .acoes {
+    justify-content: space-between;
+    gap: var(--esp-1);
+  }
+  .embaixo .cheio {
+    flex: 0 1 var(--larg-acao);
+    min-height: var(--alt-acao);
+    margin-right: 0;
+    border-radius: calc(var(--alt-acao) / 2);
+  }
+
+  .indice {
+    margin: 0;
+    padding-right: var(--esp-2);
+  }
+  /* O nome do arquivo fica para o leitor de tela: aqui o lugar é da lista. */
+  .resumo h1 {
+    position: absolute;
+    width: var(--traco-fino);
+    height: var(--traco-fino);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cabeca {
+    order: 1;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-top: auto;
+  }
+  .resumo {
+    flex: none;
+  }
+  .indice .bt {
+    padding: 0 var(--esp-2);
+  }
+  .mais .ic {
     margin: 0;
   }
-  /* Sem o botão de marcar, a onda cresce, e as pontas ficam mais fáceis de acertar. */
-  .marcando .trilha,
-  .sem-sons:not(.procurando) .trilha {
-    grid-row: 2 / 4;
-    height: auto;
+  .rolo {
+    margin: 0;
+    overscroll-behavior: contain;
   }
-  .marcando.procurando .trilha {
-    grid-row: 2;
-    height: var(--alt-trilha);
+  .indice .itens {
+    columns: auto;
   }
-  .tampo {
-    display: block;
-    margin-top: var(--esp-2);
+  .indice .itens .item button {
+    gap: var(--esp-2);
+    padding: var(--esp-1);
+  }
+  .deitado:not(.marcando) {
+    --larg-video-pequeno: 43vw;
+    --alt-palco: calc(var(--larg-video-pequeno) / var(--proporcao));
+    grid-template-rows:
+      auto minmax(max-content, calc(var(--alt-lista-deitado) - var(--alt-palco))) auto
+      var(--alt-do-vao)
+      minmax(min-content, 1fr);
+    grid-template-areas: 'palco indice' 'controles indice' 'faixa faixa' '. .' 'lupa lupa';
+  }
+  .deitado:not(.marcando) .controles {
+    flex-wrap: wrap;
+    align-content: center;
+    padding: 0 0 0 var(--esp-2);
+  }
+  .deitado:not(.marcando) .relogio {
+    font-size: var(--texto-menor);
+  }
+  .deitado:not(.marcando) .andamento {
+    font-size: var(--texto);
+  }
+  /* A altura é a do vídeo com os controles: a lista não a aumenta, e rola. */
+  .deitado:not(.marcando) .indice {
+    contain: size;
+  }
+
+  .deitado.sem-sons:not(.procurando, .marcando) {
+    --larg-video-pequeno: 66vw;
+  }
+  .deitado.sem-sons:not(.procurando, .marcando) .controles {
+    flex-wrap: nowrap;
+    padding: var(--traco-forte) var(--margem);
+  }
+  .folha.marcando {
+    --larg-video-pequeno: var(--larg-video-marcando);
+    grid-template-rows: auto 1fr var(--alt-da-faixa-marcando) var(--alt-do-vao) auto;
+    grid-template-areas: 'palco controles' 'palco .' 'palco faixa' '. .' 'lupa lupa';
+    min-height: 0;
+  }
+  .marcando .faixa {
+    height: var(--alt-da-faixa-marcando);
+    margin-left: var(--esp-2);
+  }
+  .marcando > .lupa {
+    min-height: calc(var(--alt-util) - var(--alt-lista-minima));
     overflow: visible;
+  }
+  .marcando .lente {
+    margin: 0 var(--dentro);
+  }
+  /* Sem lista, o vídeo fica no meio. */
+  .sem-sons:not(.procurando, .marcando) {
+    grid-template-rows: auto auto auto var(--alt-do-vao) minmax(min-content, 1fr);
+    grid-template-areas: 'palco palco' 'controles controles' 'faixa faixa' '. .' 'lupa lupa';
+  }
+  .sem-sons:not(.procurando, .marcando) .palco {
+    width: var(--larg-video-pequeno);
+    justify-self: center;
+    border-radius: var(--raio-pequeno);
   }
   .cands li {
     display: block;
@@ -372,11 +673,5 @@
   }
   .cands .puro {
     padding-left: 0;
-  }
-}
-/* Com pouca altura, o que fica preso em cima tomaria a tela. */
-@media (max-width: 760px) and (max-height: 560px) {
-  .aparelho {
-    position: static;
   }
 }

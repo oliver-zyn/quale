@@ -17,6 +17,7 @@ import {
   novoId,
   paraOuvir,
   porInstante,
+  vezesDe,
   vizinho,
 } from './sons.ts'
 
@@ -42,6 +43,8 @@ export interface VideoAberto {
   sons: SomNaTela[]
   /** O id do som que a pessoa escolheu. Com null, a vez é do que está tocando. */
   escolhido: string | null
+  /** O id do som que a busca achou por último. */
+  novo: string | null
   trecho: TrechoMarcado | null
 }
 
@@ -110,7 +113,11 @@ export function useSessao(buscaDosVideos: Busca | null) {
         aoAchar(achados) {
           if (sinal.aborted) return
           daBusca.current = achados
-          mudar(({ sons }) => ({ sons: atualizar(sons, achados) }))
+          mudar((v) => {
+            const sons = atualizar(v.sons, achados)
+            const novo = sons.findLast((s) => !v.sons.some((antes) => antes.id === s.id))
+            return { sons, novo: novo?.id ?? v.novo }
+          })
         },
       })
     } catch (e) {
@@ -150,10 +157,10 @@ export function useSessao(buscaDosVideos: Busca | null) {
         return
       }
       if (sinal.aborted) return midia.fechar()
-      if (agora.current?.midia.tocador.mudo) midia.tocador.porMudo(true)
       const busca = buscaDosVideos
       const andamento = busca ? 0 : null
-      trocar({ midia, busca, andamento, falha: null, sons: [], escolhido: null, trecho: null })
+      const vazio = { falha: null, sons: [], escolhido: null, novo: null, trecho: null }
+      trocar({ midia, busca, andamento, ...vazio })
       setAbrindo(null)
       await procurar()
     },
@@ -306,6 +313,27 @@ export function useSessao(buscaDosVideos: Busca | null) {
     },
     [trocarSom],
   )
+  /** Confirma de uma vez todas as vezes em que o som está como "Talvez". "Desfazer" devolve todas. */
+  const confirmarTodas = useCallback(
+    (som: SomNaTela, aoVoltar: AoVoltar) => {
+      const { midia, sons } = agora.current!
+      const vezes = vezesDe(sons, som)
+      const voltas = vezes.flatMap((s) =>
+        s.estado === 'talvez'
+          ? [trocarSom(s, { ...s, estado: 'certo', decidido: true }, () => {})]
+          : [],
+      )
+      if (som.estado === 'semnome' || !voltas.length) return
+      mudar(() => ({ escolhido: som.id }))
+      avisar(`Confirmado nas ${vezes.length} vezes: ${som.nome}`, () => {
+        if (agora.current?.midia !== midia) return
+        for (const voltar of voltas.toReversed()) voltar()
+        mudar(() => ({ escolhido: som.id }))
+        aoVoltar(som.id)
+      })
+    },
+    [mudar, trocarSom],
+  )
   const verParecidos = useCallback(
     (som: SomNaTela) => {
       if (agora.current?.andamento != null) return
@@ -343,6 +371,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
     fecharTrecho,
     resolver,
     confirmar,
+    confirmarTodas,
     verParecidos,
     tirar,
   }

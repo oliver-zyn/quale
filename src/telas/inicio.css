@@ -1,18 +1,87 @@
 .abertura {
+  position: relative;
+  isolation: isolate;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--esp-3);
-  padding: 0 var(--margem) var(--esp-4);
+  padding: var(--esp-3) var(--margem);
 }
-.tampa {
+.exemplos {
+  flex: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-5);
-  padding: var(--esp-5) var(--margem);
-  border-radius: var(--raio-grande);
+  height: var(--alt-exemplos);
+}
+.exemplo {
+  flex: 1;
+  min-width: 0;
+}
+.exemplo button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: var(--esp-3) var(--esp-2) var(--esp-1);
+  border: 0;
+  border-radius: var(--raio);
+  background: none;
+  cursor: pointer;
+}
+.exemplo button:focus-visible {
+  outline-offset: calc(var(--traco-forte) * -1);
+}
+.exemplo canvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.exemplo .rotulo {
+  position: relative;
+  flex: none;
+  height: var(--alt-nome-do-exemplo);
+  display: grid;
+  place-content: center;
+  font-size: var(--texto-exemplo);
+  text-align: center;
+}
+.exemplo .nome {
+  font-weight: var(--peso-item);
+  color: var(--cor-texto-2);
+}
+.exemplo:not(.atual) button:hover {
   background: var(--cor-superficie);
+}
+.exemplo.atual .nome,
+.exemplo button:hover .nome {
+  color: var(--cor-texto);
+}
+.exemplo.atual .nome {
+  font-weight: var(--peso-forte);
+}
+/* No lugar do nome, sem mudar o tamanho do botão. */
+.exemplo [aria-busy='true'] .nome {
+  visibility: hidden;
+}
+.esperando {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--cor-texto);
+}
+
+.abertura > .lupa {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--larg-escolha);
+  align-items: center;
+  gap: var(--esp-4) var(--esp-6);
+  margin-top: var(--esp-6);
+  padding: var(--esp-4) var(--dentro-da-abertura) var(--esp-5);
+}
+.abertura > .lupa.solta {
+  flex: none;
+  margin-top: 0;
+  padding-block: var(--esp-6);
 }
 .fala {
   min-width: 0;
@@ -22,86 +91,109 @@
   margin-bottom: var(--esp-3);
   font-size: var(--texto-pergunta);
   font-weight: var(--peso-forte);
-  line-height: 1;
-  letter-spacing: -0.015em;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
   color: var(--cor-texto);
   text-wrap: balance;
 }
 .recusado .fala h1 {
   max-width: 16ch;
+  font-size: var(--texto-recusa);
 }
 .fala p {
-  max-width: 34ch;
+  max-width: 36ch;
   font-size: var(--texto-maior);
   overflow-wrap: anywhere;
 }
+.fala .resposta {
+  max-width: none;
+  margin-top: var(--esp-4);
+}
+.resposta b {
+  font-size: var(--texto-resposta);
+  line-height: 1.15;
+  color: var(--cor-texto);
+}
 .escolha {
-  flex: none;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--esp-3);
-  width: var(--larg-escolha);
   text-align: center;
 }
-.solte {
-  color: var(--cor-texto);
-  font-size: var(--texto-titulo);
-  font-weight: var(--peso-medio);
-  line-height: 1.15;
-}
 .escolha .cheio {
+  flex-direction: column;
+  gap: var(--esp-2);
   min-height: var(--alt-principal);
-  margin-bottom: var(--alt-borda);
-  border-radius: var(--raio-grande);
-  font-size: calc(var(--texto) * 1.45);
-  box-shadow: 0 var(--alt-borda) 0 var(--cor-destaque-sombra);
+  border-radius: var(--raio-do-painel);
+  font-size: var(--texto-principal);
+  letter-spacing: -0.02em;
+  white-space: normal;
 }
-.escolha .cheio:active {
-  transform: translateY(var(--afunda));
-  box-shadow: 0 var(--traco-fino) 0 var(--cor-destaque-sombra);
+.escolha small {
+  font-size: var(--texto);
+  font-weight: var(--peso);
+  letter-spacing: 0;
 }
 .escolha input:focus-visible ~ label {
   outline: var(--traco-forte) solid var(--cor-foco);
-  outline-offset: var(--fora-do-anel);
+  outline-offset: var(--traco-forte);
 }
-.arrastando .escolha {
-  outline: var(--traco-ponta) dashed var(--cor-destaque);
-  outline-offset: var(--esp-3);
+.arrastando .escolha label {
+  outline: var(--traco-ponta) dashed var(--cor-texto);
+  outline-offset: var(--esp-2);
 }
-.demonstracao {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.demonstracao .mesa {
-  --alt-bloco: var(--alt-bloco-abertura);
-  flex: 1;
-  grid-auto-rows: 1fr;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: 0 calc(var(--esp-2) * -1);
-}
-/* No lugar do nome, sem mudar o tamanho do botão. */
-.demonstracao [aria-busy='true'] {
-  position: relative;
-}
-.demonstracao [aria-busy='true'] .nome {
-  visibility: hidden;
-}
-.esperando {
-  position: absolute;
-  inset: var(--esp-3) var(--raio-bloco) auto;
+.rodape {
+  margin-top: var(--esp-2);
 }
 
+/* Os sons correm de lado, e o que aparece pela metade diz que há mais. */
+@media (max-width: 1099px) {
+  .exemplos {
+    margin: 0 calc(var(--margem) * -1);
+    padding: 0 var(--margem);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .exemplo {
+    flex: none;
+    width: var(--larg-exemplo);
+  }
+}
 @media (max-width: 760px) {
-  .tampa {
+  .abertura {
+    padding: var(--esp-1) 0 0;
+  }
+  .exemplos {
+    margin: 0;
+    padding: 0 var(--esp-2);
+  }
+  .abertura > .lupa {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--esp-3);
+    margin: var(--esp-4) var(--esp-2) 0;
+    padding-block: var(--esp-3) var(--dentro-da-abertura);
+  }
+  .abertura > .lupa.solta {
+    padding-block: var(--esp-4);
+  }
+  .fala .resposta {
+    margin-top: var(--esp-2);
+  }
+  .resposta b {
     display: block;
-    margin: 0 calc(var(--esp-2) * -1);
-    padding: var(--esp-4);
   }
   .escolha {
-    width: auto;
-    margin-top: var(--esp-4);
+    flex: 1 0 auto;
   }
-  .demonstracao .mesa {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .escolha .cheio {
+    flex: 1 0 auto;
+    max-height: var(--alt-principal-maxima);
+  }
+  .rodape {
+    margin-top: 0;
+    padding: 0 var(--margem);
   }
 }

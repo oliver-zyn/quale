@@ -13,9 +13,6 @@
   color: var(--cor-texto);
   text-underline-offset: var(--sublinhado);
 }
-.link-dos-creditos {
-  align-self: flex-start;
-}
 .creditos ul {
   margin: 0;
   padding: 0;

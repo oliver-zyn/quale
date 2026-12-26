@@ -1,3 +1,5 @@
+import { assinarVolume, ganho, volumeAtual } from '../midia/volume.ts'
+
 const ENDERECOS = import.meta.glob<string>('./sons/*.mp3', {
   eager: true,
   query: '?url',
@@ -21,14 +23,22 @@ const ateCancelar = <T>(promessa: Promise<T>, sinal: AbortSignal) =>
 /** Toca as gravações da abertura. Cada uma só é baixada quando pedem para tocá-la. */
 export class Toque {
   #ctx: AudioContext | null = null
+  /** O volume do site, por onde passam todas. */
+  #saida: GainNode | null = null
+  #soltarVolume = () => {}
   readonly #lidas = new Map<string, AudioBuffer>()
 
   /**
-   * Termina junto com o som. `sinal` para o que estiver em curso. Precisa ser chamado dentro do clique:
-   * depois de uma espera, o navegador já não deixa o áudio começar.
+   * Termina junto com o som. `aoComecar` recebe quantos segundos ele dura, e `sinal` para o que
+   * estiver em curso. Precisa ser chamado dentro do clique: depois de uma espera, o navegador já não
+   * deixa o áudio começar.
    */
-  async tocar(arquivo: string, sinal: AbortSignal, aoComecar: () => void): Promise<void> {
-    const ctx = (this.#ctx ??= new AudioContext())
+  async tocar(
+    arquivo: string,
+    sinal: AbortSignal,
+    aoComecar: (dura: number) => void,
+  ): Promise<void> {
+    const ctx = (this.#ctx ??= this.#abrir())
     const limite = AbortSignal.any([sinal, AbortSignal.timeout(ESPERA)])
     const [gravacao] = await ateCancelar(
       Promise.all([this.#lidas.get(arquivo) ?? this.#baixar(ctx, arquivo, limite), ctx.resume()]),
@@ -38,7 +48,7 @@ export class Toque {
     const fonte = ctx.createBufferSource()
     const volume = ctx.createGain()
     fonte.buffer = gravacao
-    fonte.connect(volume).connect(ctx.destination)
+    fonte.connect(volume).connect(this.#saida!)
     await new Promise<void>((acabou) => {
       const parar = () => {
         volume.gain.setTargetAtTime(0, ctx.currentTime, SUMIR / 5)
@@ -50,8 +60,23 @@ export class Toque {
         acabou()
       }
       fonte.start()
-      aoComecar()
+      aoComecar(gravacao.duration)
     })
+  }
+
+  #abrir() {
+    const ctx = new AudioContext()
+    const saida = ctx.createGain()
+    saida.gain.value = ganho(volumeAtual())
+    saida.connect(ctx.destination)
+    this.#saida = saida
+    this.#soltarVolume = assinarVolume(() => {
+      // Aos poucos: de uma vez, o som estala.
+      saida.gain.cancelScheduledValues(ctx.currentTime)
+      saida.gain.setValueAtTime(saida.gain.value, ctx.currentTime)
+      saida.gain.linearRampToValueAtTime(ganho(volumeAtual()), ctx.currentTime + SUMIR)
+    })
+    return ctx
   }
 
   async #baixar(ctx: AudioContext, arquivo: string, sinal: AbortSignal) {
@@ -66,6 +91,7 @@ export class Toque {
     const ctx = this.#ctx
     this.#ctx = null
     this.#lidas.clear()
+    this.#soltarVolume()
     // Dá tempo de o som que tocava sumir.
     if (ctx) setTimeout(() => void ctx.close(), SUMIR * 1000 * 2)
   }

@@ -62,7 +62,8 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
   await abrirVideo(page, video('com-som.mp4'))
   // O instante sai do espectro entregue à busca: o começo está certo.
-  await expect(page.locator(SONS)).toHaveText(['Apito 0:02,0', 'Talvez Depois 0:04,0'])
+  await expect(page.locator(SONS)).toHaveText(['0:02 Apito', '0:04 Talvez Depois'])
+  await expect(page.locator('.linha-de-cima .instante')).toHaveText('0:02,0')
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Salvar Apito' }).click()
@@ -90,7 +91,7 @@ test('a miniatura é do instante do som, e o som de um canal só chega à busca'
   )
   await page.goto('/')
   await abrirVideo(page, video('canal-direito.mp4'))
-  await expect(page.locator(SONS)).toHaveText(['Vermelho 0:01,0', 'Azul 0:04,0'])
+  await expect(page.locator(SONS)).toHaveText(['0:01 Vermelho', '0:04 Azul'])
   await page.getByRole('button', { name: 'Salvar Vermelho' }).click()
   await escolher(page, 'Azul')
   await page.getByRole('button', { name: 'Salvar Azul' }).click()
@@ -170,7 +171,7 @@ test('sem a lista de sons, a tela explica e dá para tentar de novo', async ({ p
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect(page.getByRole('heading', { name: 'A busca parou antes do fim' })).toBeVisible()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
-  await expect(page.locator(SONS)).toHaveText(['Apito 0:02,0'])
+  await expect(page.locator(SONS)).toHaveText(['0:02 Apito'])
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
 })
 
@@ -200,7 +201,7 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
   await page.getByRole('button', { name: 'É este: Apito' }).click()
   await chamar('seguir')
   const linhas = page.locator(SONS)
-  await expect(linhas).toHaveText(['Apito 0:02,0', 'Talvez Sino 0:04,1'])
+  await expect(linhas).toHaveText(['0:02 Apito', '0:04 Talvez Sino'])
   await expect(page.getByRole('button', { name: 'Não é Apito, ver parecidos' })).toBeDisabled()
 
   await arrastar(page, 1.8, 2.6, 6)
@@ -245,22 +246,52 @@ test('desfazer durante a busca não duplica nem deixa o som como decidido', asyn
   await escolher(page, 'Apito')
   await page.getByRole('button', { name: 'É este: Apito' }).click()
   await desfazer.click()
-  await expect(linhas).toHaveText(['Talvez Apito 0:02,0'])
+  await expect(linhas).toHaveText(['0:02 Talvez Apito'])
 
   // A busca avisa entre a escolha e o "Desfazer": o que ela achou no lugar da marca volta.
   await arrastar(page, 3.9, 4.6, 6)
   await page.getByRole('button', { name: 'É este: Parecido 0' }).click()
   await chamar('seguir')
-  await expect(linhas).toHaveText(['Talvez Apito 0:02,0', 'Parecido 0 0:03,9'])
+  await expect(linhas).toHaveText(['0:02 Talvez Apito', '0:03 Parecido 0'])
   await desfazer.click()
-  await expect(linhas).toHaveText(['Talvez Apito 0:02,0', 'Talvez Sino 0:04,0'])
+  await expect(linhas).toHaveText(['0:02 Talvez Apito', '0:04 Talvez Sino'])
 
   await escolher(page, 'Apito')
   await page.getByRole('button', { name: 'É este: Apito' }).click()
   await desfazer.click()
   await chamar('acabar')
   await expect(page.getByRole('progressbar')).toHaveCount(0)
-  await expect(linhas).toHaveText(['Talvez Apito 0:02,0', 'Talvez Sino 0:04,0'])
+  await expect(linhas).toHaveText(['0:02 Talvez Apito', '0:04 Talvez Sino'])
+})
+
+test('confirmar todas durante a busca: "Desfazer" devolve todas, com o que ela achou depois', async ({
+  page,
+}) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      const apito = (id, t) => ({ ...som('Apito', t, 'talvez'), id })
+      aoAchar([apito('a', 1), apito('b', 2.5), apito('c', 4)])
+      await esperar('seguir')
+      aoAchar([apito('a', 1), apito('b', 2.5), som('Sino', 4.1, 'talvez'), som('Buzina', 5)])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  const chamar = (nome: string) =>
+    page.evaluate((n) => (window as unknown as Record<string, () => void>)[n]!(), nome)
+  const linhas = page.locator(SONS)
+  await escolher(page, 'Apito')
+  await page.getByRole('button', { name: 'É este nas 3 vezes: Apito' }).click()
+  await chamar('seguir')
+  await expect(linhas).toHaveText([/^3× Apito/, '0:05 Buzina'])
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  const deAgora = ['0:01 Talvez Apito', '0:02 Talvez Apito', '0:04 Talvez Sino', '0:05 Buzina']
+  await expect(linhas).toHaveText(deAgora)
+  await chamar('acabar')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(linhas).toHaveText(deAgora)
 })
 
 test('"Desfazer" depois de abrir outro vídeo não mexe no novo', async ({ page }) => {
@@ -280,10 +311,10 @@ test('"Desfazer" depois de abrir outro vídeo não mexe no novo', async ({ page 
   await page.getByRole('button', { name: 'Novo vídeo' }).click()
   await abrirVideo(page, video('com-som.webm'))
   const linhas = page.locator(SONS)
-  await expect(linhas).toHaveText(['Talvez Do video 2 0:02,0'])
+  await expect(linhas).toHaveText(['0:02 Talvez Do video 2'])
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
-  await expect(linhas).toHaveText(['Talvez Do video 2 0:02,0'])
+  await expect(linhas).toHaveText(['0:02 Talvez Do video 2'])
 })
 
 test('tirar o último som de uma busca que falhou leva o foco ao "Tentar de novo"', async ({
@@ -322,7 +353,7 @@ test('se a busca troca o som confirmado, "Desfazer" leva o foco ao som que ficou
   await page.evaluate(() => (window as unknown as { seguir(): void }).seguir())
   await page.getByRole('button', { name: 'Desfazer' }).press('Enter')
   const linhas = page.locator(SONS)
-  await expect(linhas).toHaveText(['Buzina 0:02,1'])
+  await expect(linhas).toHaveText(['0:02 Buzina'])
   await expect(linhas).toBeFocused()
 })
 
@@ -353,9 +384,9 @@ for (const [saida, sair] of [
       )
     await expect.poll(cancelada).toBe(true)
     await abrirVideo(page, video('com-som.webm'))
-    await expect(page.locator(SONS)).toHaveText(['Do video 2 0:02,0'])
+    await expect(page.locator(SONS)).toHaveText(['0:02 Do video 2'])
     await page.evaluate(() => (window as unknown as { seguir(): void }).seguir())
-    await expect(page.locator(SONS)).toHaveText(['Do video 2 0:02,0'])
+    await expect(page.locator(SONS)).toHaveText(['0:02 Do video 2'])
   })
 
 test('nenhum som achado', async ({ page }) => {
@@ -373,7 +404,7 @@ test('25 sons em 60 segundos continuam legíveis e clicáveis', async ({ page })
   for (const tamanho of LARGURAS) {
     await mudarTamanho(page, tamanho)
     const cobertos = await page.evaluate(() =>
-      [...document.querySelectorAll('.bloco button')]
+      [...document.querySelectorAll('[data-som]')]
         .filter((el) => {
           el.scrollIntoView({ block: 'center' })
           const r = el.getBoundingClientRect()
@@ -386,18 +417,19 @@ test('25 sons em 60 segundos continuam legíveis e clicáveis', async ({ page })
   }
 })
 
-test('no celular, o painel e o aviso não tapam o último botão', async ({ page }) => {
+test('o aviso não tapa a lupa nem o último som', async ({ page }) => {
   await abrirConhecido(page, UM_MINUTO)
   await page.getByRole('button', { name: /^Não é/ }).click()
   await page.getByRole('button', { name: 'Tirar da lista' }).click()
-  for (const tamanho of LARGURAS.filter((t) => t.width < 700)) {
+  await page.locator('.aviso').hover()
+  for (const tamanho of LARGURAS) {
     await mudarTamanho(page, tamanho)
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    const ultimo = (await page.locator('.bloco').last().boundingBox())!
-    const aviso = (await page.locator('.aviso').boundingBox())!
-    const painel = (await page.locator('.painel-do-som').boundingBox())!
-    expect(ultimo.y + ultimo.height, `${tamanho.width} px`).toBeLessThanOrEqual(aviso.y)
-    expect(aviso.y + aviso.height).toBeLessThanOrEqual(painel.y)
+    await page.locator(SONS).last().scrollIntoViewIfNeeded()
+    const chao = await page
+      .locator('.aviso')
+      .evaluate((aviso) => aviso.getBoundingClientRect().bottom)
+    for (const outro of [page.locator('.lupa'), page.locator(SONS).last()])
+      expect((await outro.boundingBox())!.y, `${tamanho.width} px`).toBeGreaterThanOrEqual(chao)
   }
 })
 
@@ -414,15 +446,15 @@ test('apertar um som durante a busca só escolhe, e a escolha fica no fim dela',
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
   await escolher(page, 'Buzina')
-  const atual = page.locator('.bloco.atual')
-  await expect(atual).toHaveText('Buzina 0:02,0')
+  const atual = page.locator('.item.atual')
+  await expect(atual).toHaveText('0:02 Buzina')
   expect(await page.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
   await page.evaluate(() => (window as unknown as { acabar(): void }).acabar())
   await expect(page.getByRole('progressbar')).toHaveCount(0)
-  await expect(atual).toHaveText('Buzina 0:02,0')
+  await expect(atual).toHaveText('0:02 Buzina')
 
   // Tirar o escolhido passa a vez ao seguinte, e não ao que estava tocando.
   await page.getByRole('button', { name: 'Não é Buzina, ver parecidos' }).click()
   await page.getByRole('button', { name: 'Tirar da lista' }).click()
-  await expect(atual).toHaveText('Sino 0:04,0')
+  await expect(atual).toHaveText('0:04 Sino')
 })

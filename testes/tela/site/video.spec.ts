@@ -11,6 +11,7 @@ import {
   LARGURAS,
   leitor,
   lerOnda,
+  lerSons,
   mudarTamanho,
   posicao,
   semLerAosPoucos,
@@ -33,7 +34,7 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await expect(page.locator('.relogio')).toHaveText('0:00,0 / 0:06')
 
     // Os apitos são aos 2 s e aos 4 s, com 0,4 s cada.
-    const onda = await lerOnda(page.locator('.onda'))
+    const onda = await lerOnda(page.locator('.faixa .onda'))
     const perto = (t: number) =>
       Math.max(...onda.filter((_, i) => Math.abs((i / onda.length) * 6 - t) < 0.15))
     expect(perto(2.2)).toBeGreaterThan(0.9)
@@ -44,7 +45,7 @@ for (const arquivo of ['com-som.mp4', 'com-som.webm', 'sem-duracao.webm'])
     await expect.poll(() => posicao(page)).toBeGreaterThan(0.3)
     await page.getByRole('button', { name: 'Pausar' }).click()
 
-    const r = (await page.locator('.trilha').boundingBox())!
+    const r = (await page.locator('.trilha.faixa').boundingBox())!
     await page.mouse.click(r.x + r.width / 2, r.y + 20)
     expect(await posicao(page)).toBeCloseTo(3, 1)
     await expect
@@ -75,7 +76,7 @@ for (const arquivo of [
       await page.goto('/')
       await abrirVideo(page, video(arquivo))
       await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
-      const onda = await lerOnda(page.locator('.onda'))
+      const onda = await lerOnda(page.locator('.faixa .onda'))
       const comeco = (onda.findIndex((v) => v > 0.5) / onda.length) * 6
       expect(Math.abs(comeco - 4)).toBeLessThan(0.12)
     })
@@ -85,7 +86,7 @@ for (const arquivo of ['buraco.webm', 'buraco.mp4'])
     await page.goto('/')
     await abrirVideo(page, video(arquivo))
     await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
-    const onda = await lerOnda(page.locator('.onda'))
+    const onda = await lerOnda(page.locator('.faixa .onda'))
     const altos = onda.flatMap((v, i) => (v > 0.5 ? [(i / onda.length) * 6] : []))
     expect(Math.abs(altos[0]! - 2)).toBeLessThan(0.12)
     expect(Math.abs(altos.find((t) => t > 3)! - 4)).toBeLessThan(0.12)
@@ -123,14 +124,17 @@ test('60 sons em meia hora cabem na tela, e o vídeo vai até o fim', async ({ p
   await trocarBusca(page, MEIA_HORA)
   await page.goto('/')
   await abrirVideo(page, video(MEIA_HORA.video))
-  await expect(page.locator(SONS)).toHaveCount(60, { timeout: 40_000 })
+  // Doze vezes cada um dos cinco sons.
+  await expect(page.locator(SONS)).toHaveCount(5, { timeout: 40_000 })
+  await expect(page.locator('.cabeca h1')).toHaveText('60 sons em meia-hora.mp4')
   await expect(page.getByRole('button', tocar)).toBeVisible()
   // O apito está aos 29 min.
-  const onda = await lerOnda(page.locator('.onda'))
+  const onda = await lerOnda(page.locator('.faixa .onda'))
   expect(Math.abs(onda.findIndex((v) => v > 0.5) / onda.length - 1740 / 1800)).toBeLessThan(0.01)
   await page.locator(SONS).last().click()
+  await page.locator('.horas button').last().click()
   await page.getByRole('button', { name: 'Pausar' }).click()
-  await expect(page.locator('.bloco.atual .instante')).toHaveText('29:58,6')
+  await expect(page.locator('.linha-de-cima .instante')).toHaveText('29:58,6')
   await conferirLarguras(page)
   for (const tamanho of LARGURAS) {
     await mudarTamanho(page, tamanho)
@@ -165,7 +169,7 @@ test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) =>
   await arrastar(page, 0.5, 3, 6)
   await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
-  const r = (await page.locator('.trilha').boundingBox())!
+  const r = (await page.locator('.trilha.faixa').boundingBox())!
   await page.mouse.click(r.x + r.width * 0.7, r.y + 20)
   await expect.poll(() => posicao(page)).toBeGreaterThan(4.4)
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -220,7 +224,7 @@ test('nada no catálogo: a tela oferece marcar um trecho e pedir a inclusão', a
   await page.getByRole('button', { name: 'Pedir para incluir' }).click()
   await page.getByRole('textbox').fill('apito')
   await page.getByRole('button', { name: 'Copiar pedido' }).click()
-  await expect(page.locator(SONS)).toHaveText(['Sem nome, pedido copiado 0:00,0'])
+  await expect(page.locator(SONS)).toHaveText(['0:00 Sem nome, pedido copiado'])
   await expect(page.getByRole('button', { name: /^Copiar nome|^Salvar/ })).toHaveCount(0)
 })
 
@@ -385,10 +389,10 @@ test('acha os sons do vídeo no lugar certo, com nome e link, e os parecidos de 
   )
   await page.goto('/')
   await abrirVideo(page, video('sintetico.mp4'))
-  const linhas = page.locator(SONS)
   await expect(page.getByText('Busca terminada')).toBeAttached()
-  const achados = (await linhas.allTextContents()).map((texto) => {
-    const [, som, min, seg, dec] = texto.match(/^(?:Talvez )?Som ([A-D]) (\d+):(\d+),(\d)$/)!
+  const achados = (await lerSons(page)).map(({ nome, hora }) => {
+    const [, som] = nome.match(/^(?:Talvez )?Som ([A-D])$/)!
+    const [, min, seg, dec] = hora.match(/^(\d+):(\d+),(\d)$/)!
     return { em: Number(min) * 60 + Number(seg) + Number(dec) / 10, som }
   })
   for (const [i, [em, som]] of LUGARES.entries()) {
@@ -439,7 +443,6 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
     expect.stringMatching(/^casar-[\w-]+\.wasm$/),
     expect.stringMatching(/^catalogo-[\w-]+\.qcat$/),
     expect.stringMatching(/^leitor-[\w-]+\.js$/),
-    expect.stringMatching(/^tons-[\w-]+\.bin$/),
     expect.stringMatching(/^trabalhador-[\w-]+\.js$/),
   ])
   pedidos.length = 0
@@ -467,7 +470,7 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   const licencas = await (await page.request.get('/licencas.txt')).text()
   for (const parte of [
     'SIL OPEN FONT LICENSE',
-    'naipefoundry/gabarito',
+    'Familjen-Sthlm/Familjen-Grotesk',
     'Mozilla Public License',
     'Vanilagy/mediabunny',
     'https://soundbible.com',

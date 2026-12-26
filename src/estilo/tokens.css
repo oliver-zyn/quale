@@ -1,202 +1,266 @@
-/* Um aparelho escuro com botões de borracha. As cinco cores dos botões querem dizer uma coisa só: o
-   tom do som, do grave ao agudo. Toda cor e toda medida do site sai daqui. */
+/* Um painel escuro com um traço dourado, que sai da onda do vídeo e a mostra de perto. O dourado quer
+   dizer "é daqui que se fala agora". Toda cor e toda medida do site sai daqui. */
 :root {
-  --cor-fundo: #211c1a;
-  --cor-superficie: #35302c;
-  --cor-controle: #4a433e;
-  --cor-controle-forte: #5a524c;
-  --cor-contorno: #958b82;
-  --cor-onda: #887e75;
-  --cor-texto: #fff6e6;
-  --cor-texto-2: #c9bfb2;
-  --cor-destaque: #fff1d6;
-  --cor-destaque-forte: #ffffff;
-  --cor-destaque-sombra: #a3927a;
-  --cor-sobre-destaque: #211c1a;
-  --cor-trecho: rgba(255, 241, 214, 0.3);
+  --cor-fundo: #0e0e0e;
+  --cor-superficie: #1f1f1f;
+  --cor-controle: #2a2a2a;
+  --cor-contorno: #858585;
+  --cor-divisa: #2c2c2c;
+  --cor-texto: #f5f5f5;
+  --cor-texto-2: #b5b5b5;
+  --cor-destaque: #dba94c;
+  --cor-destaque-forte: #e8bd6c;
+  --cor-sobre-destaque: #17120a;
+  --cor-painel: #1d1d1d;
+  --cor-aro: #dba94c;
+  --cor-agulha: #ffffff;
   --cor-foco: #ffffff;
+  --cor-palco: #000000;
+  --cor-trecho: rgba(219, 169, 76, 0.2);
+  /* A onda do vídeo inteiro e, na lente, a mesma onda de perto. */
+  --cor-onda: #6e6e6e;
+  --cor-onda-som: #ebebeb;
+  --cor-lente: #757575;
+  --cor-lente-som: #dba94c;
 
-  --cor-tom-0: #b193f0;
-  --cor-tom-1: #6fb1ee;
-  --cor-tom-2: #5cc795;
-  --cor-tom-3: #f7a045;
-  --cor-tom-4: #f7d84f;
-  --cor-tom-neutro: #c9bfb2;
-  --cor-sombra-0: #6d52a8;
-  --cor-sombra-1: #356f9f;
-  --cor-sombra-2: #2c7f59;
-  --cor-sombra-3: #a75f17;
-  --cor-sombra-4: #a58715;
-  --cor-sombra-neutro: #7f766c;
-  --cor-sobre-tom: #1d1715;
-
-  --fonte: 'Gabarito', 'Trebuchet MS', sans-serif;
+  --fonte: 'Familjen Grotesk', 'Segoe UI', sans-serif;
   --peso: 400;
+  --peso-item: 500;
   --peso-medio: 600;
-  --peso-forte: 750;
+  --peso-forte: 700;
   --texto: 17px;
-  --texto-maior: calc(var(--texto) * 1.2);
+  --texto-menor: 14px;
+  --texto-maior: calc(var(--texto) * 1.15);
   --texto-marca: 28px;
   --texto-titulo: 32px;
-  --texto-pergunta: clamp(36px, 4.9vw, 88px);
-  --texto-candidato: 25px;
-  --texto-painel: 40px;
-  --texto-painel-comprido: 28px;
-  --texto-bloco: 23px;
-  --texto-bloco-curta: 32px;
-  --texto-bloco-cheia: 17px;
+  --texto-pergunta: clamp(42px, 6vw, 108px);
+  --texto-recusa: clamp(38px, 4.4vw, 76px);
+  --texto-principal: clamp(30px, 3vw, 52px);
+  --texto-exemplo: 16px;
+  --texto-resposta: 27px;
+  --texto-nome: 58px;
+  --texto-nome-comprido: 38px;
+  --texto-ninguem: 30px;
+  --texto-candidato: 22px;
+  --texto-item: 20px;
+  --texto-item-curta: 27px;
+  --texto-item-cheia: 16px;
+  --texto-salvo: 40px;
+  --texto-salvo-comprido: 30px;
+  --texto-item-salvo: 21px;
 
   --esp-1: 4px;
   --esp-2: 8px;
   --esp-3: 12px;
   --esp-4: 20px;
   --esp-5: 32px;
-  --esp-6: 64px;
+  --esp-6: 56px;
   --margem: 40px;
-  --raio-pequeno: 8px;
-  --raio: 12px;
-  --raio-bloco: 14px;
-  --raio-grande: 20px;
+  --dentro: 24px;
+  --dentro-da-abertura: 48px;
+  --raio-pequeno: 6px;
+  --raio: 8px;
+  --raio-do-painel: 14px;
+  --raio-do-botao: 22px;
 
   --traco-fino: 1px;
   --traco: 2px;
+  --traco-do-botao: 1.5px;
   --traco-forte: 3px;
   --traco-ponta: 4px;
   --sublinhado: 4px;
 
-  /* O botão de borracha: a borda de baixo, quanto ele afunda e o anel do som da vez. */
-  --alt-borda: 7px;
-  --afunda: 6px;
-  --anel: 4px;
-  --fora-do-anel: 9px;
+  /* O aro: a grossura, o canto e o menor pedaço da onda que ele contorna. */
+  --larg-do-aro: 3px;
+  --raio-do-aro: 5px;
+  --larg-minima-do-aro: 14px;
 
   --alt-topo: 64px;
   --alt-controle: 40px;
   --alt-toque: 44px;
-  --alt-principal: 84px;
-  --alt-painel-minima: 112px;
-  --alt-trilha: 64px;
-  --alt-candidato: 60px;
-  --larg-video: 560px;
-  /* Os controles cabem numa linha só, até com "29:58,6 / 30:00". Um vídeo mais estreito do que isto
-     fica com sobra dos lados. */
-  --larg-video-minima: 360px;
-  --vao-video: 32px;
-  /* O que fica embaixo do vídeo na janela. */
-  --resto-do-video: 76px;
-  --larg-escolha: 340px;
-  --larg-campo: 380px;
-  --larg-texto: 620px;
+  --alt-aviso-minima: 52px;
+  --larg-aviso: 640px;
+  /* A marca e o menu, um de cada lado do aviso. */
+  --lados-do-aviso: 480px;
   --icone: 21px;
 
-  --larg-bloco: 170px;
-  --larg-bloco-curta: 220px;
-  --larg-bloco-cheia: 128px;
-  --larg-bloco-salvo: 230px;
-  --alt-bloco: 100px;
-  --alt-bloco-curta: 108px;
-  --alt-bloco-cheia: 96px;
-  --alt-bloco-abertura: 120px;
-  --alt-bloco-maxima: 162px;
-  --alt-bloco-maxima-curta: 242px;
+  --alt-da-faixa: 58px;
+  --alt-dos-minutos: 18px;
+  --alt-do-vao: 34px;
+  --alt-da-lente: 104px;
+  --alt-da-lente-cheia: 88px;
+  --alt-da-lente-marcando: 112px;
+  --alt-lista-minima: 136px;
+  --alt-item: 48px;
+  --alt-item-curta: 62px;
+  --alt-item-cheia: 32px;
+  --larg-coluna: 230px;
+  --larg-coluna-curta: 320px;
+  --larg-coluna-cheia: 200px;
+  --larg-hora: 38px;
+  --larg-hora-larga: 46px;
+  --alt-da-sombra: 30px;
+  --alt-candidato: 60px;
+  --larg-video: 600px;
+  --larg-video-deitado: 760px;
+  /* Os controles cabem numa linha só, até com "29:58,6 / 30:00". Um vídeo mais estreito do que isto
+     fica com sobra dos lados. */
+  --larg-video-minima: 320px;
+  --vao-video: 36px;
+  /* O que fica embaixo do vídeo na janela. */
+  --resto-do-video: 68px;
+  --larg-volume: 190px;
+  --larg-volume-minima: 104px;
+  --alt-da-regua: 22px;
+
+  --alt-exemplos: clamp(150px, 25vh, 270px);
+  --larg-exemplo: 104px;
+  --alt-nome-do-exemplo: 44px;
+  --larg-escolha: clamp(300px, 32vw, 560px);
+  --alt-principal: clamp(130px, 25vh, 260px);
+  --larg-campo: 380px;
+  --larg-texto: 620px;
+  --larg-painel-salvo: clamp(320px, 34vw, 640px);
+  --larg-mini: 48px;
+  --alt-mini: 64px;
+  --larg-mini-grande: 96px;
+  --alt-mini-grande: 136px;
 
   --passo-da-onda: 5px;
+  --passo-da-lente: 6px;
+  --passo-da-regua: 6px;
   --barra-da-onda: 3px;
+  --menor-da-regua: 4px;
   --pega: 24px;
   --pega-da-ponta: 44px;
   --dentro-da-ponta: 14px;
   --larg-alca: 13px;
   --alt-alca: 32px;
-  --larg-escala: 16px;
-  --alt-escala: 10px;
-  --larg-mini: 48px;
-  --alt-mini: 64px;
-  --larg-video-pequeno: 92px;
-  --alt-video-pequeno: 164px;
-  /* No celular, o que fica preso no topo e embaixo. A tela escreve aqui a altura do painel e a do
-     aviso, que tem lugar guardado para a página não pular quando ele aparece. */
-  --alt-preso: 200px;
+
+  /* No celular, a tela escreve aqui a altura do painel preso embaixo e a do aviso. */
   --alt-painel: 0px;
   --alt-aviso: 0px;
-  --lugar-do-aviso: max(84px, calc(var(--alt-aviso) + var(--esp-4)));
-
-  --rapido: 0.09s;
-  --surge: 0.18s;
+}
+/* Dentro da lupa o fundo é mais claro, e o que vai por cima dele também. */
+.lupa {
+  --cor-superficie: #2b2b2b;
+  --cor-controle: #353535;
+  --cor-contorno: #8c8c8c;
+  --cor-divisa: #393939;
+  --cor-texto-2: #b9b9b9;
 }
 @media (min-width: 1600px) {
   :root {
-    --texto: 20px;
+    --texto: 21px;
+    --texto-menor: 17px;
     --texto-titulo: 44px;
-    --texto-candidato: 34px;
-    --texto-painel: 60px;
-    --texto-painel-comprido: 40px;
-    --texto-bloco: 32px;
-    --texto-bloco-curta: 40px;
-    --texto-bloco-cheia: 24px;
+    --texto-exemplo: 20px;
+    --texto-resposta: 36px;
+    --texto-nome: 92px;
+    --texto-nome-comprido: 58px;
+    --texto-ninguem: 44px;
+    --texto-candidato: 30px;
+    --texto-item: 27px;
+    --texto-item-curta: 36px;
+    --texto-item-cheia: 21px;
+    --texto-salvo: 58px;
+    --texto-salvo-comprido: 42px;
+    --texto-item-salvo: 28px;
     --margem: 72px;
+    --dentro: 36px;
+    --dentro-da-abertura: 80px;
+    --icone: 26px;
+    --alt-controle: 48px;
+    --raio-do-botao: 26px;
     --alt-topo: 80px;
-    --alt-painel-minima: 156px;
-    --alt-trilha: 90px;
+    --alt-da-faixa: 90px;
+    --alt-dos-minutos: 24px;
+    --alt-do-vao: 48px;
+    --alt-da-lente-marcando: 180px;
+    --alt-lista-minima: 190px;
+    --alt-item: 64px;
+    --alt-item-curta: 84px;
+    --alt-item-cheia: 42px;
+    --larg-coluna: 320px;
+    --larg-coluna-curta: 460px;
+    --larg-coluna-cheia: 270px;
+    --larg-hora: 48px;
+    --larg-hora-larga: 60px;
     --larg-video-minima: 400px;
-    --larg-escolha: 440px;
+    --larg-volume: 230px;
     --larg-campo: 460px;
-    --larg-bloco: 230px;
-    --larg-bloco-curta: 320px;
-    --larg-bloco-cheia: 176px;
-    --larg-bloco-salvo: 320px;
-    --alt-bloco-cheia: 132px;
-    --alt-bloco-maxima: 222px;
+    --alt-nome-do-exemplo: 56px;
+    --larg-mini-grande: 140px;
+    --alt-mini-grande: 200px;
   }
 }
 @media (max-width: 1099px) {
   :root {
     --margem: 28px;
-    --texto-painel: 28px;
-    --texto-painel-comprido: 23px;
-    --texto-bloco: 20px;
-    --texto-bloco-curta: 25px;
-    --larg-bloco: 124px;
-    --larg-bloco-curta: 124px;
+    --dentro: 20px;
+    --dentro-da-abertura: 28px;
+    --texto-nome: 42px;
+    --texto-nome-comprido: 30px;
+    --texto-ninguem: 25px;
+    --texto-salvo: 32px;
+    --texto-salvo-comprido: 25px;
     --vao-video: 20px;
-    --alt-painel-minima: 144px;
-    --resto-do-video: 124px;
+    --resto-do-video: 116px;
     --larg-video-minima: 230px;
-    --larg-escolha: 280px;
   }
 }
 @media (max-width: 760px) {
   :root {
     --margem: 16px;
+    --dentro: 12px;
+    --dentro-da-abertura: 16px;
     --texto-marca: 26px;
     --texto-titulo: 28px;
-    --texto-pergunta: clamp(34px, 10.6vw, 46px);
-    --texto-candidato: 23px;
-    --texto-painel: 25px;
-    --texto-painel-comprido: 20px;
-    --texto-bloco: 21px;
-    --texto-bloco-curta: 28px;
-    --texto-bloco-cheia: 19px;
+    --texto-pergunta: clamp(40px, 12.4vw, 54px);
+    --texto-recusa: 36px;
+    --texto-principal: 32px;
+    --texto-resposta: 25px;
+    --texto-nome: 36px;
+    --texto-nome-comprido: 27px;
+    --texto-salvo: 27px;
+    --texto-salvo-comprido: 21px;
+    --texto-item: 18px;
+    --texto-item-curta: 18px;
+    --texto-item-cheia: 18px;
     --alt-topo: 56px;
-    --alt-principal: 72px;
-    --alt-trilha: 60px;
-    --alt-painel-minima: 0px;
-    --larg-bloco: 140px;
-    --larg-bloco-curta: 240px;
-    --larg-bloco-cheia: 140px;
-    --alt-bloco-curta: 116px;
-    --alt-bloco-cheia: 100px;
-    --alt-bloco-abertura: 96px;
-    --alt-bloco-maxima: 116px;
-    --alt-bloco-maxima-curta: 124px;
-    --larg-escala: 12px;
+    --alt-aviso-minima: 56px;
+    --alt-da-faixa: 44px;
+    --alt-do-vao: 18px;
+    --alt-da-lente: 48px;
+    --alt-da-lente-cheia: 48px;
+    --alt-da-lente-maxima: 170px;
+    --alt-da-lente-marcando: 84px;
+    --alt-da-faixa-marcando: 85px;
+    --alt-item: 44px;
+    --alt-item-curta: 44px;
+    --alt-item-cheia: 44px;
+    --alt-exemplos: clamp(118px, 25dvh, 220px);
+    --alt-principal: 96px;
+    --alt-principal-maxima: 190px;
+    --raio-do-painel: 16px;
+    /* O vídeo em pé, ao lado da lista. O que sobra da janela é da lupa. */
+    --larg-video-pequeno: clamp(112px, calc((100dvh - var(--alt-topo) - 428px) * 0.5625), 172px);
+    --larg-video-marcando: 84px;
+    --alt-lista-minima: 199px;
+    --alt-lista-deitado: clamp(220px, 32dvh, 300px);
+    --larg-acao: 170px;
+    --alt-acao: 50px;
   }
 }
-/* Em janela baixa o vídeo é estreito, e o "Marcar trecho" desce para a segunda linha. */
+/* Em janela baixa o vídeo é estreito, e o volume desce para a segunda linha. */
 @media (min-width: 761px) and (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
   :root {
-    --alt-bloco-abertura: 104px;
-    --resto-do-video: 124px;
+    --resto-do-video: 116px;
     --larg-video-minima: 230px;
+    --texto-nome: 44px;
+    --texto-nome-comprido: 32px;
+    --alt-item: 40px;
+    --alt-item-curta: 48px;
   }
 }
 @media (pointer: coarse), (max-width: 760px) {

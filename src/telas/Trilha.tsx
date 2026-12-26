@@ -1,11 +1,9 @@
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
-import { useRef } from 'react'
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react'
 import type { Trecho } from '../busca/contrato.ts'
 import type { Midia } from '../midia/midia.ts'
 import { useTocador } from '../midia/useTocador.ts'
-import type { SomNaOnda } from '../pecas/Onda.tsx'
-import { Onda } from '../pecas/Onda.tsx'
 import { prende } from '../util/numeros.ts'
+import { seguir } from '../util/seguir.ts'
 import { tempo } from '../util/texto.ts'
 import type { TrechoMarcado } from './useSessao.ts'
 
@@ -16,29 +14,6 @@ const MINIMO = 0.3
 const doTeclado = (e: KeyboardEvent, passo: number, comShift: number) => {
   const sentido = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key] ?? 0
   return sentido * (e.shiftKey ? comShift : passo)
-}
-
-/** Segue o ponteiro até ele soltar, ou até o navegador ficar com o toque para rolar a página. */
-function seguir(
-  e: PointerEvent,
-  mover: (e: globalThis.PointerEvent) => void,
-  soltar: (desistiu: boolean) => void,
-  andou: () => boolean = () => true,
-) {
-  const el = e.currentTarget as HTMLElement
-  const ouvintes = new AbortController()
-  const { signal } = ouvintes
-  const fim = ({ type }: Event) => {
-    ouvintes.abort()
-    soltar(type === 'pointercancel')
-  }
-  el.setPointerCapture(e.pointerId)
-  el.addEventListener('pointermove', mover, { signal })
-  el.addEventListener('pointerup', fim, { signal })
-  el.addEventListener('pointercancel', fim, { signal })
-  // Sem isto, o Chrome toma o arrasto por um empurrão na página e ignora o próximo toque.
-  const segurar = (t: TouchEvent) => andou() && t.cancelable && t.preventDefault()
-  el.addEventListener('touchmove', segurar, { signal, passive: false })
 }
 
 interface PropsDaAlca {
@@ -86,34 +61,45 @@ function Alca({ classe, nome, valor, duracao, noTempo, aoTeclar, aoMudar, aoSolt
 }
 
 interface Props {
+  lugar: RefObject<HTMLDivElement | null>
+  /** `faixa` é o vídeo inteiro, e `lente`, a parte dele que a lupa mostra. */
+  classe: 'faixa' | 'lente'
+  nome: string
+  nomeDaAgulha: string
   midia: Midia
+  /** Que parte do vídeo ocupa a largura toda. */
+  janela: Trecho
   /** Durante a busca, a agulha mostra até onde ela chegou e não se mexe com o mouse. */
   andamento: number | null
   trecho: TrechoMarcado | null
-  sons: SomNaOnda[]
+  /** O trecho se ajusta pelas pontas. */
+  comPontas?: boolean
+  /** A onda e o que mais for desenhado. */
+  children: ReactNode
   aoIr: (t: number) => void
   aoMover: (a: number, b: number) => void
   aoSoltar: () => void
   aoRecomecar: () => void
+  /** O dedo ou o mouse pegou a trilha, ou soltou. */
+  aoSegurar?: (segurando: boolean) => void
 }
 
 /**
- * A linha do tempo: clicar leva o vídeo, arrastar marca um trecho. No toque, arrastar anda no vídeo,
+ * Uma linha do tempo: clicar leva o vídeo, arrastar marca um trecho. No toque, arrastar anda no vídeo,
  * e o trecho se marca pelo botão e se ajusta pelas pontas.
  */
 export function Trilha(props: Props) {
-  const { midia, andamento, trecho, sons, aoIr, aoMover, aoSoltar, aoRecomecar } = props
-  const ref = useRef<HTMLDivElement>(null)
-  const { tocador } = midia
-  const { duracao } = tocador
+  const { lugar, classe, nome, nomeDaAgulha, midia, janela, andamento, trecho, comPontas } = props
+  const { aoIr, aoMover, aoSoltar, aoRecomecar, aoSegurar } = props
+  const { duracao } = midia.tocador
   const procurando = andamento != null
-  const janela = trecho?.janela ?? { ini: 0, fim: duracao }
   const larga = janela.fim - janela.ini
   const noTempo = (x: number) => {
-    const r = ref.current!.getBoundingClientRect()
+    const r = lugar.current!.getBoundingClientRect()
     return janela.ini + prende((x - r.left) / r.width) * larga
   }
-  const naTela = (t: number) => (t - janela.ini) / larga
+  const naTela = (t: number) => prende((t - janela.ini) / larga)
+  const fora = (t: number) => t < janela.ini || t > janela.fim
 
   const aoApertar = (e: PointerEvent) => {
     if (e.button) return
@@ -152,64 +138,68 @@ export function Trilha(props: Props) {
     )
   }
 
-  let pontas: ReactNode = null
-  if (trecho) {
-    const { ini, fim } = trecho
-    const comum = {
-      duracao,
-      noTempo,
-      aoSoltar,
-      aoTeclar: (e: KeyboardEvent) => doTeclado(e, 0.1, 1),
-    }
-    pontas = (
-      <div className="trecho" style={{ '--i': naTela(ini), '--f': naTela(fim) }}>
-        <Alca
-          {...comum}
-          classe="ponta ini"
-          nome="Começo do trecho"
-          valor={ini}
-          aoMudar={(t) => aoMover(Math.min(t, fim - MINIMO), fim)}
-        />
-        <Alca
-          {...comum}
-          classe="ponta fim"
-          nome="Fim do trecho"
-          valor={fim}
-          aoMudar={(t) => aoMover(ini, Math.max(t, ini + MINIMO))}
-        />
-      </div>
-    )
+  const { ini, fim } = trecho ?? janela
+  const daPonta = {
+    duracao,
+    noTempo,
+    aoSoltar,
+    aoTeclar: (e: KeyboardEvent) => doTeclado(e, 0.1, 1),
   }
 
   return (
     <div
-      ref={ref}
-      className="trilha"
+      ref={lugar}
+      className={`trilha ${classe}`}
       role="group"
-      aria-label="Linha do tempo"
+      aria-label={nome}
       onPointerDown={aoApertar}
+      onGotPointerCapture={() => aoSegurar?.(true)}
+      onLostPointerCapture={() => aoSegurar?.(false)}
     >
-      <Onda picos={midia.picos} janela={janela} sons={sons} />
+      {props.children}
       <Agulha
+        nome={nomeDaAgulha}
         midia={midia}
         andamento={andamento}
         janela={janela}
         noTempo={noTempo}
         aoMudar={(t) => !procurando && aoIr(t)}
       />
-      {pontas}
+      {trecho && (
+        <div className="trecho" style={{ '--i': naTela(ini), '--f': naTela(fim) }}>
+          {comPontas && (
+            <>
+              <Alca
+                {...daPonta}
+                classe={fora(ini) ? 'ponta ini fora' : 'ponta ini'}
+                nome="Começo do trecho"
+                valor={ini}
+                aoMudar={(t) => aoMover(Math.min(t, fim - MINIMO), fim)}
+              />
+              <Alca
+                {...daPonta}
+                classe={fora(fim) ? 'ponta fim fora' : 'ponta fim'}
+                nome="Fim do trecho"
+                valor={fim}
+                aoMudar={(t) => aoMover(ini, Math.max(t, ini + MINIMO))}
+              />
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
 interface PropsDaAgulha {
+  nome: string
   midia: Midia
   andamento: number | null
   janela: Trecho
   noTempo: (x: number) => number
   aoMudar: (t: number) => void
 }
-function Agulha({ midia, andamento, janela, noTempo, aoMudar }: PropsDaAgulha) {
+function Agulha({ nome, midia, andamento, janela, noTempo, aoMudar }: PropsDaAgulha) {
   const { tocador } = midia
   const { duracao } = tocador
   const tocando = useTocador(tocador, (t) => t.tempo)
@@ -220,7 +210,7 @@ function Agulha({ midia, andamento, janela, noTempo, aoMudar }: PropsDaAgulha) {
     <div style={{ '--p': prende(p) }}>
       <Alca
         classe={p < 0 || p > 1 ? 'agulha fora' : 'agulha'}
-        nome="Posição no vídeo"
+        nome={nome}
         valor={t}
         duracao={duracao}
         noTempo={noTempo}

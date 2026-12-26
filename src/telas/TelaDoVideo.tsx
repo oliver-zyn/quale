@@ -1,35 +1,43 @@
 import './video.css'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { FRASE_SEM_BUSCA } from '../busca/ligada.ts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Trecho } from '../busca/contrato.ts'
 import type { Midia } from '../midia/midia.ts'
+import { pontasNaOnda } from '../midia/onda.ts'
 import type { Tocador } from '../midia/tocador.ts'
 import { useTocador } from '../midia/useTocador.ts'
-import { Bloco, Escala, setasNaMesa } from '../pecas/Bloco.tsx'
-import { AbrirPagina, Botao, BotaoIcone, Salvar, useCopiarNome } from '../pecas/Botoes.tsx'
-import { PainelDoSom } from '../pecas/PainelDoSom.tsx'
-import { useTons } from '../tons/useTons.ts'
+import { Botao, BotaoIcone } from '../pecas/Botoes.tsx'
+import { Contorno } from '../pecas/Contorno.tsx'
+import { Onda } from '../pecas/Onda.tsx'
+import { Volume } from '../pecas/Volume.tsx'
 import { focarDesfazer } from '../util/avisos.ts'
-import { plural, tempo, tempoCurto } from '../util/texto.ts'
+import { medida } from '../util/medida.ts'
+import { tempo, tempoCurto } from '../util/texto.ts'
+import type { Salvos } from './Dizeres.tsx'
+import { Achando, Dizeres, Falhou, SemSons } from './Dizeres.tsx'
+import { ListaDeSons } from './ListaDeSons.tsx'
 import { PainelDoTrecho } from './PainelDoTrecho.tsx'
-import type { SomComNome, SomNaTela } from './sons.ts'
-import { pedacoDoSom, somDaVez } from './sons.ts'
+import type { SomNaTela } from './sons.ts'
+import {
+  janelaDoSom,
+  larguraDaPagina,
+  LONGO,
+  minutosDe,
+  paginaDe,
+  pedacoDoSom,
+  soando,
+  somDaVez,
+} from './sons.ts'
 import { Trilha } from './Trilha.tsx'
 import type { Abrindo as LeituraEmCurso, Sessao, VideoAberto } from './useSessao.ts'
 
-export interface Salvos {
-  tem: (pagina: string) => boolean
-  mudar: (som: SomComNome) => void
-}
-
-const DA_VEZ = '[data-som][aria-current]'
+const DA_VEZ = '[data-vez]'
 /** Para onde o foco vai quando o alvo não está mais na tela. */
 const RESERVA = [DA_VEZ, '[data-som]', '.vazio .bt', '[data-marcar]']
-/** Com poucos sons os botões crescem; com muitos, encolhem. */
-const POUCOS = 4
-const MUITOS = 14
 
-const nomeNaTela = (som: SomNaTela) =>
-  som.estado === 'semnome' ? 'Sem nome, pedido copiado' : som.nome
+const acender = (som: SomNaTela) => {
+  const { ini, fim } = pedacoDoSom(som)
+  return { instante: ini, dura: fim - ini }
+}
 
 interface Props {
   video: VideoAberto
@@ -38,170 +46,258 @@ interface Props {
 }
 
 export function TelaDoVideo({ video, sessao, salvos }: Props) {
-  const { midia, busca, andamento, falha, sons, escolhido, trecho } = video
+  const { midia, busca, andamento, falha, sons, escolhido, novo, trecho } = video
   const { tocador } = midia
-  const { marcarAqui, fecharTrecho, resolver, tentarDeNovo, tocarSom, alternar } = sessao
+  const { duracao } = tocador
+  const { marcarAqui, fecharTrecho, resolver, tocarSom, alternar } = sessao
   const procurando = andamento != null
   const solto = trecho?.solto ?? null
-  // Enquanto a pessoa arrasta, a mesa não muda.
+  // Enquanto a pessoa arrasta, a lista não muda.
   const marcado = solto && trecho
   const raiz = useRef<HTMLDivElement>(null)
-  const tomDe = useTons()
+  const faixa = useRef<HTMLDivElement>(null)
+  const lente = useRef<HTMLDivElement>(null)
+  const painel = useRef<HTMLElement>(null)
 
-  // Durante a busca o vídeo está parado, e a vez é só de quem a pessoa escolher.
-  const atual = useTocador(tocador, (t) => {
-    if (solto) return null
-    if (procurando) return sons.find((s) => s.id === escolhido)?.id ?? null
-    return somDaVez(sons, escolhido, t.tempo)?.id ?? null
-  })
-  const som = sons.find((s) => s.id === atual)
-  useSeguirAtual(raiz, atual, tocador)
+  const idDaVez = useTocador(
+    tocador,
+    (t) => somDaVez(sons, escolhido ?? (procurando ? novo : null), t.tempo)?.id ?? null,
+  )
+  const vez = sons.find((s) => s.id === idDaVez)
+  const aqui = useTocador(
+    tocador,
+    (t) => !!vez && (procurando || vez.id === escolhido || soando(vez, t.tempo)),
+  )
+  const som = aqui ? vez : undefined
+  const { janela, acesos, aoSegurar, naFaixa } = useJanela(video, som)
+
   useAtalhos(tocador, procurando, sessao)
   const focarDepois = useFocoDepois(raiz, procurando, marcado?.id ?? null)
   const aoVoltar = useCallback(
-    (id: string | undefined) => focarDepois(id ? `[data-som="${id}"]` : DA_VEZ),
+    (id: string | undefined) => focarDepois(id ? `[data-som~="${id}"]` : DA_VEZ),
     [focarDepois],
   )
-  const tomDoSom = (s: SomNaTela) => (s.estado === 'semnome' ? undefined : tomDe(s.pagina))
-  const naOnda = useMemo(
-    () =>
-      sons.map((s) => {
-        const { ini, fim } = pedacoDoSom(s)
-        const tom = s.estado === 'semnome' ? undefined : tomDe(s.pagina)
-        return { instante: ini, dura: fim - ini, tom }
-      }),
-    [sons, tomDe],
-  )
+  const confirmou = (som: SomNaTela) => {
+    focarDepois(`[data-som~="${som.id}"]`)
+    focarDesfazer()
+  }
 
   const origem = marcado ? sons.find((s) => s.id === marcado.de) : undefined
-  const tamanho = sons.length <= POUCOS ? ' curta' : sons.length > MUITOS ? ' cheia' : ''
   const classes = [
     'folha',
+    midia.proporcao > 1 && 'deitado',
     procurando && 'procurando',
     solto && 'marcando',
     !sons.length && 'sem-sons',
+    !som && !procurando && 'longe',
+    duracao >= 600 && 'horas-largas',
   ]
-  // As marcas sem nome são da pessoa: não entram na conta do que a busca achou.
-  const achados = sons.filter((s) => s.estado !== 'semnome').length
+  const daTrilha = {
+    midia,
+    andamento,
+    trecho,
+    aoMover: sessao.moverTrecho,
+    aoSoltar: sessao.soltarTrecho,
+    aoRecomecar: sessao.recomecarTrecho,
+  }
+  const inteiro = useMemo(() => ({ ini: 0, fim: duracao }), [duracao])
+  const todos = useMemo(() => sons.map(acender), [sons])
   return (
     <div
       ref={raiz}
       className={classes.filter(Boolean).join(' ')}
       style={{ '--proporcao': midia.proporcao }}
     >
-      <div className="aparelho">
-        <section className="lado" aria-label="Vídeo">
-          <Palco midia={midia} aoTocar={procurando ? undefined : alternar} />
-          {procurando ? (
-            <div className="controles buscando">
-              <Andamento nome="Procurando os sons" texto="Procurando" parte={andamento} />
-              <Botao onClick={sessao.cancelar}>Cancelar</Botao>
-            </div>
-          ) : (
-            <Controles tocador={tocador} aoTocar={alternar} aoMarcar={marcarAqui} />
-          )}
-        </section>
-        <div className="leitura">
-          {som && (
-            <PainelDoSom
-              rotulo="Som escolhido"
-              instante={tempo(som.instante)}
-              talvez={som.estado === 'talvez'}
-              nome={nomeNaTela(som)}
-            >
-              <Acoes
-                som={som}
-                salvos={salvos}
-                procurando={procurando}
-                parecidos={busca ? 'Ver parecidos' : 'Abrir o trecho'}
-                aoVerParecidos={() => sessao.verParecidos(som)}
-                aoConfirmar={() => {
-                  sessao.confirmar(som, aoVoltar)
-                  focarDepois(`[data-som="${som.id}"]`)
-                  focarDesfazer()
-                }}
-                aoApagar={() => {
-                  sessao.tirar(som, aoVoltar)
-                  if (!focarDesfazer()) focarDepois(DA_VEZ)
-                }}
-              />
-            </PainelDoSom>
-          )}
-          <Trilha
-            midia={midia}
-            andamento={andamento}
-            trecho={trecho}
-            sons={naOnda}
-            aoIr={sessao.irParaInstante}
-            aoMover={sessao.moverTrecho}
-            aoSoltar={sessao.soltarTrecho}
-            aoRecomecar={sessao.recomecarTrecho}
-          />
-        </div>
-      </div>
-      <section className="tampo" aria-label="Sons">
-        {marcado ? (
-          <h1 className="so-leitor">{midia.arquivo}</h1>
+      <section className="lado" aria-label="Vídeo">
+        <Palco midia={midia} aoTocar={procurando ? undefined : alternar} />
+        {procurando ? (
+          <div className="controles buscando">
+            <Andamento nome="Procurando os sons" texto="Procurando" parte={andamento} />
+            <Botao onClick={sessao.cancelar}>Cancelar</Botao>
+          </div>
         ) : (
-          <header className="linha-cabeca">
-            <div className="cabeca">
-              <h1>
-                {achados > 0 && `${plural(achados, 'som', 'sons')} em `}
-                {midia.arquivo}
-              </h1>
-              {!busca && sons.length > 0 && <p className="sem-busca">{FRASE_SEM_BUSCA}</p>}
-            </div>
-            {sons.length > 0 && <Escala />}
-          </header>
-        )}
-        {marcado ? (
-          <PainelDoTrecho
-            key={marcado.id}
-            midia={midia}
-            busca={busca}
-            trecho={marcado}
-            procurando={procurando}
-            recusado={origem && 'nome' in origem ? origem.nome : undefined}
-            aoFechar={fecharTrecho}
-            aoEscolher={(som) => {
-              resolver(som, aoVoltar)
-              focarDesfazer()
-            }}
-            aoPedir={() => resolver(null, aoVoltar)}
-            aoTirar={
-              origem &&
-              (() => {
-                sessao.tirar(origem, aoVoltar)
-                fecharTrecho()
-                focarDesfazer()
-              })
-            }
-          />
-        ) : sons.length ? (
-          <ol className={`mesa${tamanho}`} aria-label="Sons do vídeo" onKeyDown={setasNaMesa}>
-            {sons.map((s) => (
-              <Bloco
-                key={s.id}
-                data-som={s.id}
-                tom={tomDoSom(s)}
-                estado={s.estado}
-                atual={s.id === atual}
-                onClick={() => tocarSom(s)}
-              >
-                <span className="nome">
-                  {s.estado === 'talvez' && <i>Talvez </i>}
-                  {nomeNaTela(s)}
-                </span>{' '}
-                <span className="instante">{tempo(s.instante)}</span>
-              </Bloco>
-            ))}
-          </ol>
-        ) : procurando ? null : falha ? (
-          <Falhou falha={falha} aoTentar={tentarDeNovo} />
-        ) : (
-          <SemSons ligada={!!busca} aoMarcar={marcarAqui} />
+          <Controles tocador={tocador} aoTocar={alternar} />
         )}
       </section>
+      <Trilha
+        {...daTrilha}
+        lugar={faixa}
+        classe="faixa"
+        nome="Linha do tempo"
+        nomeDaAgulha="Posição no vídeo"
+        janela={inteiro}
+        aoIr={(t) => {
+          naFaixa(true)
+          sessao.irParaInstante(t)
+        }}
+      >
+        <Onda picos={midia.picos} janela={inteiro} acesos={todos} naLupa={janela} />
+        <Minutos duracao={duracao} />
+      </Trilha>
+      <section
+        ref={painel}
+        className="lupa"
+        aria-label={marcado ? 'Trecho na lupa' : 'Som escolhido'}
+      >
+        <Trilha
+          {...daTrilha}
+          lugar={lente}
+          classe="lente"
+          nome="Linha do tempo, de perto"
+          nomeDaAgulha="Posição de perto"
+          janela={janela}
+          comPontas
+          aoSegurar={aoSegurar}
+          aoIr={(t) => {
+            naFaixa(false)
+            sessao.irParaInstante(t)
+          }}
+        >
+          <Onda picos={midia.picos} janela={janela} acesos={acesos} />
+        </Trilha>
+        <div className="dizeres">
+          {marcado ? (
+            <PainelDoTrecho
+              key={marcado.id}
+              midia={midia}
+              busca={busca}
+              trecho={marcado}
+              procurando={procurando}
+              recusado={origem && 'nome' in origem ? origem.nome : undefined}
+              aoFechar={fecharTrecho}
+              aoEscolher={(som) => {
+                resolver(som, aoVoltar)
+                focarDesfazer()
+              }}
+              aoPedir={() => resolver(null, aoVoltar)}
+              aoTirar={
+                origem &&
+                (() => {
+                  sessao.tirar(origem, aoVoltar)
+                  fecharTrecho()
+                  focarDesfazer()
+                })
+              }
+            />
+          ) : procurando && (!vez || vez.id !== escolhido) ? (
+            <Achando som={vez} />
+          ) : sons.length ? (
+            <Dizeres
+              tocador={tocador}
+              sons={sons}
+              som={som}
+              salvos={salvos}
+              procurando={procurando}
+              parecidos={busca ? 'Ver parecidos' : 'Abrir o trecho'}
+              aoIrPara={tocarSom}
+              aoMarcar={marcarAqui}
+              aoVerParecidos={sessao.verParecidos}
+              aoConfirmar={(som) => {
+                sessao.confirmar(som, aoVoltar)
+                confirmou(som)
+              }}
+              aoConfirmarTodas={(som) => {
+                sessao.confirmarTodas(som, aoVoltar)
+                confirmou(som)
+              }}
+              aoApagar={(som) => {
+                sessao.tirar(som, aoVoltar)
+                if (!focarDesfazer()) focarDepois(DA_VEZ)
+              }}
+            />
+          ) : falha ? (
+            <Falhou arquivo={midia.arquivo} falha={falha} aoTentar={sessao.tentarDeNovo} />
+          ) : (
+            <SemSons arquivo={midia.arquivo} ligada={!!busca} aoMarcar={marcarAqui} />
+          )}
+        </div>
+      </section>
+      {marcado ? (
+        <h1 className="so-leitor">{midia.arquivo}</h1>
+      ) : (
+        (sons.length > 0 || procurando) && (
+          <ListaDeSons
+            arquivo={midia.arquivo}
+            sons={sons}
+            vez={vez}
+            aqui={aqui}
+            procurando={procurando}
+            ligada={!!busca}
+            aoIrPara={tocarSom}
+            aoMarcar={marcarAqui}
+          />
+        )
+      )}
+      <Contorno
+        onda={faixa}
+        painel={painel}
+        pedaco={`${janela.ini} ${janela.fim}`}
+        pontas={(onda) =>
+          pontasNaOnda(janela, duracao, onda.clientWidth, medida('--larg-minima-do-aro'))
+        }
+      />
+    </div>
+  )
+}
+
+/**
+ * Que parte do vídeo a lupa mostra: o trecho aberto, o som de agora ou, longe dos sons, uma página.
+ * Num vídeo longo, quem toca na onda inteira vê primeiro a página, para então acertar o ponto.
+ */
+function useJanela({ midia, andamento, escolhido, sons, trecho }: VideoAberto, som?: SomNaTela) {
+  const { tocador } = midia
+  const { duracao } = tocador
+  const tocando = useTocador(tocador, (t) => t.tocando)
+  const pagina = useTocador(
+    tocador,
+    (t) => paginaDe(andamento == null ? t.tempo : andamento * duracao, duracao).ini,
+  )
+  const [pelaFaixa, setPelaFaixa] = useState(false)
+  useEffect(() => {
+    if (tocando || escolhido != null) setPelaFaixa(false)
+  }, [tocando, escolhido])
+  const deLonge = pelaFaixa && !tocando && escolhido == null
+  const focado = deLonge ? undefined : som
+
+  const livre = useMemo(
+    () =>
+      focado
+        ? janelaDoSom(focado, duracao)
+        : { ini: pagina, fim: pagina + larguraDaPagina(duracao) },
+    [focado, pagina, duracao],
+  )
+  /** Com o dedo na lupa, ela não sai do lugar. */
+  const [presa, setPresa] = useState<Trecho | null>(null)
+  const janela = trecho?.janela ?? presa ?? livre
+  const aberto = trecho?.janela && trecho
+  const acesos = useMemo(() => {
+    if (aberto) return [{ instante: aberto.ini, dura: aberto.fim - aberto.ini }]
+    return focado ? [acender(focado)] : sons.map(acender)
+  }, [aberto, focado, sons])
+  return {
+    janela,
+    acesos,
+    aoSegurar: (segurando: boolean) => setPresa(segurando ? janela : null),
+    naFaixa: (sim: boolean) => setPelaFaixa(sim && duracao >= LONGO),
+  }
+}
+
+/** Num vídeo longo, um risco por minuto e a hora de alguns. */
+function Minutos({ duracao }: { duracao: number }) {
+  const minutos = minutosDe(duracao)
+  if (!minutos.length) return null
+  return (
+    <div className="minutos" aria-hidden="true">
+      {minutos.map(({ t, comHora }) => {
+        const p = t / duracao
+        // Perto do fim, a hora vai para a esquerda do risco, ou sairia da onda.
+        const classe = p > 0.85 ? 'com-hora no-fim' : 'com-hora'
+        return (
+          <span key={t} className={comHora ? classe : undefined} style={{ '--p': p }}>
+            {comHora && tempoCurto(t)}
+          </span>
+        )
+      })}
     </div>
   )
 }
@@ -225,97 +321,6 @@ const Andamento = ({ nome, texto, parte }: PropsDoAndamento) => (
   </p>
 )
 
-function SemSons({ ligada, aoMarcar }: { ligada: boolean; aoMarcar: () => void }) {
-  return (
-    <div className="vazio">
-      <h2 className="nome titulo">{ligada ? 'Nenhum som do catálogo aqui' : FRASE_SEM_BUSCA}</h2>
-      <p>
-        {ligada
-          ? 'Ouviu algum? Marque o trecho e compare com os mais parecidos.'
-          : 'Por enquanto dá para tocar o vídeo, marcar um trecho e ouvir só ele.'}
-      </p>
-      <Botao className="cheio" data-marcar="" onClick={aoMarcar}>
-        Marcar trecho
-      </Botao>
-    </div>
-  )
-}
-
-interface PropsDaFalha {
-  falha: 'baixar' | 'parou'
-  aoTentar: () => void
-}
-const Falhou = ({ falha, aoTentar }: PropsDaFalha) => (
-  <div className="vazio">
-    <h2 className="nome titulo">
-      {falha === 'baixar' ? 'Não deu para baixar a lista de sons' : 'A busca parou antes do fim'}
-    </h2>
-    <p>
-      {falha === 'baixar'
-        ? 'Confira a internet e tente de novo. Se não der, recarregue a página e abra o vídeo.'
-        : 'O vídeo continua aberto: dá para procurar de novo.'}
-    </p>
-    <Botao className="cheio" onClick={aoTentar}>
-      Tentar de novo
-    </Botao>
-  </div>
-)
-
-interface PropsDasAcoes {
-  som: SomNaTela
-  salvos: Salvos
-  procurando: boolean
-  parecidos: string
-  aoVerParecidos: () => void
-  aoConfirmar: () => void
-  aoApagar: () => void
-}
-/**
- * O primeiro botão é a ação da vez. Ele é o mesmo em todo som: com o vídeo tocando, o som da vez muda,
- * e quem está no teclado não perde o lugar.
- */
-function Acoes(props: PropsDasAcoes) {
-  const { som, salvos, procurando, parecidos, aoVerParecidos, aoConfirmar, aoApagar } = props
-  const copiar = useCopiarNome()
-  if (som.estado === 'semnome')
-    return (
-      <>
-        <Botao key="vez" className="cheio" disabled={procurando} onClick={aoVerParecidos}>
-          {parecidos}
-        </Botao>
-        <BotaoIcone key="apagar" icone="fechar" title="Apagar marca" onClick={aoApagar} />
-      </>
-    )
-  const { nome, pagina } = som
-  const certo = som.estado === 'certo'
-  const vez = certo
-    ? copiar(nome)
-    : { 'aria-label': `É este: ${nome}`, onClick: aoConfirmar, children: 'É este' }
-  return (
-    <>
-      <Botao key="vez" className="cheio" {...vez} />
-      <Botao
-        key="nao"
-        className="puro"
-        aria-label={`Não é ${nome}, ver parecidos`}
-        disabled={procurando}
-        onClick={aoVerParecidos}
-      >
-        Não é
-      </Botao>
-      <AbrirPagina key="abrir" nome={nome} pagina={pagina} />
-      {certo && (
-        <Salvar
-          key="salvar"
-          nome={nome}
-          salvo={salvos.tem(pagina)}
-          aoMudar={() => salvos.mudar(som)}
-        />
-      )}
-    </>
-  )
-}
-
 /** O teclado usa o botão de tocar; clicar na imagem é um atalho do mouse. */
 function Palco({ midia, aoTocar }: { midia: Midia; aoTocar: (() => void) | undefined }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -326,11 +331,9 @@ function Palco({ midia, aoTocar }: { midia: Midia; aoTocar: (() => void) | undef
 interface PropsDosControles {
   tocador: Tocador
   aoTocar: () => void
-  aoMarcar: () => void
 }
-function Controles({ tocador, aoTocar, aoMarcar }: PropsDosControles) {
+function Controles({ tocador, aoTocar }: PropsDosControles) {
   const tocando = useTocador(tocador, (t) => t.tocando)
-  const mudo = useTocador(tocador, (t) => t.mudo)
   const agora = useTocador(tocador, (t) => tempo(t.tempo))
   return (
     <div className="controles">
@@ -344,36 +347,12 @@ function Controles({ tocador, aoTocar, aoMarcar }: PropsDosControles) {
       <span className="relogio">
         <span className="agora">{agora}</span> / {tempoCurto(tocador.duracao)}
       </span>
-      <Botao
-        className="marcar"
-        data-marcar=""
-        title="Faltou algum som? Marque o trecho onde o vídeo está (M)"
-        onClick={aoMarcar}
-      >
-        Marcar trecho
-      </Botao>
-      <BotaoIcone
-        className="mudo"
-        icone={mudo ? 'mudo' : 'som'}
-        title={mudo ? 'Ligar o som' : 'Tirar o som'}
-        onClick={() => tocador.porMudo(!mudo)}
-      />
+      <Volume />
     </div>
   )
 }
 
 type Raiz = React.RefObject<HTMLDivElement | null>
-
-/** Enquanto toca, mantém o botão da vez à vista. O que fica preso na tela conta no `scroll-padding`. */
-function useSeguirAtual(raiz: Raiz, atual: string | null, tocador: Tocador) {
-  useEffect(() => {
-    if (!atual || !tocador.tocando) return
-    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    raiz
-      .current!.querySelector(DA_VEZ)
-      ?.scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' })
-  }, [raiz, atual, tocador])
-}
 
 function useAtalhos(tocador: Tocador, procurando: boolean, sessao: Sessao) {
   const { fecharTrecho, marcarAqui, alternar } = sessao
@@ -382,10 +361,10 @@ function useAtalhos(tocador: Tocador, procurando: boolean, sessao: Sessao) {
       if (e.key === 'Escape') return fecharTrecho()
       const alvo = e.target as Element
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-      if (alvo.closest('input, textarea')) return
-      // Espaço toca e pausa como num editor; na mesa, quem aperta o botão é o Enter.
-      const naMesa = alvo.closest('[data-som]')
-      if (e.key === ' ' && !procurando && (!alvo.closest('button, a') || naMesa)) {
+      if (alvo.closest('input:not([type=range]), textarea')) return
+      // Espaço toca e pausa como num editor; na lista, quem aperta o botão é o Enter.
+      const naLista = alvo.closest('[data-som]')
+      if (e.key === ' ' && !procurando && (!alvo.closest('button, a') || naLista)) {
         e.preventDefault()
         alternar()
       }
@@ -429,7 +408,9 @@ function useFocoDepois(raiz: Raiz, procurando: boolean, trecho: string | null) {
       const alvos = [alvo.current, ...RESERVA].map((seletor) =>
         raiz.current!.querySelector<HTMLElement>(seletor),
       )
-      alvos.find(Boolean)?.focus({ preventScroll: true })
+      alvos
+        .find((el) => el?.checkVisibility({ visibilityProperty: true }))
+        ?.focus({ preventScroll: true })
     }
     alvo.current = null
   })
@@ -441,10 +422,12 @@ function useFocoDepois(raiz: Raiz, procurando: boolean, trecho: string | null) {
 interface PropsAbrindo extends LeituraEmCurso {
   aoCancelar: () => void
 }
-/** O vídeo está sendo lido: o aparelho já aparece, ainda sem imagem e sem onda. */
-export const Abrindo = ({ arquivo, lido, aoCancelar }: PropsAbrindo) => (
-  <div className="folha procurando" aria-busy="true">
-    <div className="aparelho">
+/** O vídeo está sendo lido: a folha já aparece, ainda sem imagem e sem onda. */
+export function Abrindo({ arquivo, lido, aoCancelar }: PropsAbrindo) {
+  const faixa = useRef<HTMLDivElement>(null)
+  const painel = useRef<HTMLDivElement>(null)
+  return (
+    <div className="folha procurando sem-sons" aria-busy="true">
       <div className="lado">
         <div className="palco" />
         <div className="controles buscando">
@@ -452,14 +435,24 @@ export const Abrindo = ({ arquivo, lido, aoCancelar }: PropsAbrindo) => (
           <Botao onClick={aoCancelar}>Cancelar</Botao>
         </div>
       </div>
-      <div className="leitura">
-        <div className="trilha" />
+      <div ref={faixa} className="trilha faixa" />
+      <div ref={painel} className="lupa">
+        <div className="trilha lente" />
+        <div className="dizeres">
+          <div className="linha-de-cima" />
+          <h1 className="nome comprido">Abrindo {arquivo}</h1>
+        </div>
       </div>
+      <Contorno
+        onda={faixa}
+        painel={painel}
+        pedaco={String(lido)}
+        pontas={(onda) => {
+          const larg = medida('--larg-minima-do-aro')
+          const de = lido * (onda.clientWidth - larg)
+          return [de, de + larg]
+        }}
+      />
     </div>
-    <section className="tampo">
-      <header className="linha-cabeca">
-        <h1 className="cabeca">Abrindo {arquivo}</h1>
-      </header>
-    </section>
-  </div>
-)
+  )
+}

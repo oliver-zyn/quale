@@ -53,7 +53,11 @@ const politica: Plugin = {
 
 // O que vai no site pronto e pede que a licença o acompanhe.
 const LICENCAS = [
-  ['Gabarito', 'https://github.com/naipefoundry/gabarito', 'src/fontes/OFL.txt'],
+  [
+    'Familjen Grotesk',
+    'https://github.com/Familjen-Sthlm/Familjen-Grotesk',
+    'src/fontes/OFL.txt',
+  ],
   ['Mediabunny', 'https://github.com/Vanilagy/mediabunny', 'node_modules/mediabunny/LICENSE'],
   ['React', 'https://github.com/facebook/react', 'node_modules/react/LICENSE'],
 ] as const
