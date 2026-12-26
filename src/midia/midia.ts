@@ -1,4 +1,4 @@
-import type { Audio, Trecho } from '../busca/contrato.ts'
+import type { Espectro, Trecho } from '../busca/contrato.ts'
 import type { Tocador } from './tocador.ts'
 
 /** Um vídeo aberto. */
@@ -6,7 +6,7 @@ export interface Midia {
   arquivo: string
   /** Largura dividida pela altura. */
   proporcao: number
-  audio: Audio
+  espectro: Espectro
   tocador: Tocador
   /** A onda dessa parte do vídeo em `n` barras de 0 a 1. */
   picos(n: number, janela: Trecho): Float32Array

@@ -1,10 +1,5 @@
 import type { Achado } from './busca.ts'
-import type { Audio, Trecho } from './contrato.ts'
-
-export interface Espectro {
-  quadros: number
-  db: Int16Array<ArrayBuffer>
-}
+import type { Espectro, Trecho } from './contrato.ts'
 
 /** O que se pede a um Web Worker e o que ele responde. */
 export interface Servicos {
@@ -13,12 +8,8 @@ export interface Servicos {
     pede: { catalogo: ArrayBuffer; modulo: WebAssembly.Module; parte: number; partes: number }
     responde: void
   }
-  /** Tira o espectro do áudio, abre o vídeo e devolve o que os outros precisam para abrir também. */
-  ler: {
-    pede: { video: number; audio: Audio }
-    responde: { espectro: Espectro; bipes: Achado[] }
-  }
-  abrir: { pede: { video: number; espectro: Espectro }; responde: void }
+  /** Devolve os bipes do vídeo. Só a primeira parte os procura: eles não dependem do catálogo. */
+  abrir: { pede: { video: number; espectro: Espectro }; responde: Achado[] }
   procurar: { pede: { video: number }; responde: void }
   candidatos: { pede: { video: number; trecho: Trecho }; responde: Achado[] }
 }

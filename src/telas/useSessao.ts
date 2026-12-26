@@ -2,8 +2,9 @@ import { useCallback, useRef, useState } from 'react'
 import type { Busca, SomAchado, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
 import { ErroAoBaixar } from '../busca/contrato.ts'
 import type { Midia } from '../midia/midia.ts'
-import type { MotivoDaRecusa } from '../midia/video.ts'
-import { abrirVideo, ErroDeVideo } from '../midia/video.ts'
+import type { MotivoDaRecusa } from '../midia/recusa.ts'
+import { ErroDeVideo } from '../midia/recusa.ts'
+import { abrirVideo } from '../midia/video.ts'
 import { avisar, dizer } from '../util/avisos.ts'
 import { irPara } from '../util/rota.ts'
 import { plural } from '../util/texto.ts'
@@ -49,6 +50,13 @@ type AoVoltar = (id: string | undefined) => void
 
 const nomeEPagina = ({ nome, pagina }: SomDoCatalogo) => ({ nome, pagina })
 
+/** Um vídeo ainda sem tela: falta ler o áudio dele. */
+export interface Abrindo {
+  arquivo: string
+  /** De 0 a 1. */
+  lido: number
+}
+
 export interface Recusa {
   arquivo: string
   motivo: MotivoDaRecusa
@@ -56,7 +64,7 @@ export interface Recusa {
 
 /** O vídeo aberto e tudo o que se faz com ele. Só um de cada vez: abrir outro cancela o anterior. */
 export function useSessao(buscaDosVideos: Busca | null) {
-  const [abrindo, setAbrindo] = useState<string | null>(null)
+  const [abrindo, setAbrindo] = useState<Abrindo | null>(null)
   const [recusa, setRecusa] = useState<Recusa | null>(null)
   const [aberto, setAberto] = useState<VideoAberto | null>(null)
   const agora = useRef<VideoAberto | null>(null)
@@ -93,7 +101,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
     if (!busca) return
     let falha: VideoAberto['falha'] = null
     try {
-      await busca.procurar(midia.audio, {
+      await busca.procurar(midia.espectro, {
         sinal,
         aoAndar(andamento) {
           if (sinal.aborted) return
@@ -126,11 +134,13 @@ export function useSessao(buscaDosVideos: Busca | null) {
       interromper()
       const { signal: sinal } = (controle.current = new AbortController())
       setRecusa(null)
-      setAbrindo(arquivo.name)
+      setAbrindo({ arquivo: arquivo.name, lido: 0 })
       irPara('video')
       let midia: Midia
       try {
-        midia = await abrirVideo(arquivo, sinal)
+        midia = await abrirVideo(arquivo, sinal, (lido) => {
+          if (!sinal.aborted) setAbrindo({ arquivo: arquivo.name, lido })
+        })
       } catch (e) {
         if (sinal.aborted) return
         const motivo = e instanceof ErroDeVideo ? e.motivo : 'ilegivel'

@@ -1,15 +1,20 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Achado } from '../../../src/busca/busca.ts'
-import type { AoProcurar, Busca } from '../../../src/busca/contrato.ts'
+import type { AoProcurar, Busca, Espectro } from '../../../src/busca/contrato.ts'
 import type { Cancelamento, Pedido, Resposta } from '../../../src/busca/mensagens.ts'
 import { criarBusca } from '../../../src/busca/navegador.ts'
+import { criarEspectro } from '../../../src/busca/espectro.ts'
 import { LUGARES, videoSintetico } from './sintetico.ts'
 
 const ler = (nome: string) => new Uint8Array(readFileSync(new URL(nome, import.meta.url))).buffer
 /** Espera pelo que tem de acontecer, por mais lenta que a máquina esteja. */
 const ate = (conferir: () => void) => vi.waitFor(conferir, { timeout: 15_000, interval: 1 })
-const audio = () => ({ amostras: videoSintetico(), taxa: 22_050 })
+const medido = (): Espectro => {
+  const e = criarEspectro(22_050)
+  e.por(videoSintetico())
+  return e.fim()
+}
 
 type Recebido = Pedido | Cancelamento
 
@@ -26,9 +31,8 @@ describe('a página', { timeout: 20_000 }, () => {
     }
     postMessage(p: Recebido) {
       this.recebidos.push(p)
-      if (p.servico === 'preparar' || p.servico === 'abrir') void this.pronto(p.id, undefined)
-      if (p.servico === 'ler')
-        void this.pronto(p.id, { espectro: { quadros: 0, db: new Int16Array() }, bipes: [BIPE] })
+      if (p.servico === 'preparar') void this.pronto(p.id, undefined)
+      if (p.servico === 'abrir') void this.pronto(p.id, WorkerFalso.todos[0] === this ? [BIPE] : [])
     }
     terminate() {
       this.fechado = true
@@ -84,7 +88,7 @@ describe('a página', { timeout: 20_000 }, () => {
     WorkerFalso.todos.flatMap((w) => w.recebidos).filter((p) => p.servico === 'procurar').length
 
   /** Volta com a busca pedida a todos os Web Workers. */
-  const comecar = async (som = audio()) => {
+  const comecar = async (som: Espectro = { quadros: 0, db: new Int16Array() }) => {
     const antes = buscasPedidas()
     const controle = new AbortController()
     const avisos = { aoAndar: vi.fn(), aoAchar: vi.fn<AoProcurar['aoAchar']>() }
@@ -192,7 +196,7 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
     // O catálogo do site, para a busca durar o bastante para ser interrompida.
     const catalogo = ler('../../../src/busca/catalogo.qcat')
     pedir({ servico: 'preparar', id: 1, catalogo, modulo, parte: 0, partes: 1 })
-    pedir({ servico: 'ler', id: 2, video: 1, audio: audio() })
+    pedir({ servico: 'abrir', id: 2, video: 1, espectro: medido() })
     await esperar(2)
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -200,7 +204,7 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
   test('cancelada, a busca para no meio e deixa o lugar para a próxima', async () => {
     noMeio(3, () => {
       pedir({ servico: 'cancelar', id: 3 })
-      pedir({ servico: 'ler', id: 4, video: 2, audio: audio() })
+      pedir({ servico: 'abrir', id: 4, video: 2, espectro: medido() })
     })
     pedir({ servico: 'procurar', id: 3, video: 1 })
     await esperar(4)

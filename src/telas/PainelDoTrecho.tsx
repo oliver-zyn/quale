@@ -29,7 +29,7 @@ function useCandidatos(busca: Busca | null, midia: Midia, trecho: TrechoMarcado)
     }
     setFaltam(true)
     busca
-      .candidatos(midia.audio, solto, signal, (achados) => mostrar(achados, true))
+      .candidatos(midia.espectro, solto, signal, (achados) => mostrar(achados, true))
       .then(
         (achados) => mostrar(achados, false),
         () => {

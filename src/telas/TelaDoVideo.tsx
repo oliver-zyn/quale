@@ -14,7 +14,7 @@ import { PainelDoTrecho } from './PainelDoTrecho.tsx'
 import type { SomComNome, SomNaTela } from './sons.ts'
 import { pedacoDoSom, somDaVez } from './sons.ts'
 import { Trilha } from './Trilha.tsx'
-import type { Sessao, VideoAberto } from './useSessao.ts'
+import type { Abrindo as LeituraEmCurso, Sessao, VideoAberto } from './useSessao.ts'
 
 export interface Salvos {
   tem: (pagina: string) => boolean
@@ -94,16 +94,7 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
           <Palco midia={midia} aoTocar={procurando ? undefined : alternar} />
           {procurando ? (
             <div className="controles buscando">
-              <p
-                className="andamento"
-                role="progressbar"
-                aria-label="Procurando os sons"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(andamento * 100)}
-              >
-                Procurando, {Math.round(andamento * 100)}%
-              </p>
+              <Andamento nome="Procurando os sons" texto="Procurando" parte={andamento} />
               <Botao onClick={sessao.cancelar}>Cancelar</Botao>
             </div>
           ) : (
@@ -214,6 +205,25 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
     </div>
   )
 }
+
+interface PropsDoAndamento {
+  nome: string
+  texto: string
+  /** De 0 a 1. */
+  parte: number
+}
+const Andamento = ({ nome, texto, parte }: PropsDoAndamento) => (
+  <p
+    className="andamento"
+    role="progressbar"
+    aria-label={nome}
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={Math.round(parte * 100)}
+  >
+    {texto}, {Math.round(parte * 100)}%
+  </p>
+)
 
 function SemSons({ ligada, aoMarcar }: { ligada: boolean; aoMarcar: () => void }) {
   return (
@@ -428,17 +438,17 @@ function useFocoDepois(raiz: Raiz, procurando: boolean, trecho: string | null) {
   }, [])
 }
 
-interface PropsAbrindo {
-  arquivo: string
+interface PropsAbrindo extends LeituraEmCurso {
   aoCancelar: () => void
 }
 /** O vídeo está sendo lido: o aparelho já aparece, ainda sem imagem e sem onda. */
-export const Abrindo = ({ arquivo, aoCancelar }: PropsAbrindo) => (
+export const Abrindo = ({ arquivo, lido, aoCancelar }: PropsAbrindo) => (
   <div className="folha procurando" aria-busy="true">
     <div className="aparelho">
       <div className="lado">
         <div className="palco" />
         <div className="controles buscando">
+          <Andamento nome="Lendo o áudio" texto="Lendo o áudio" parte={lido} />
           <Botao onClick={aoCancelar}>Cancelar</Botao>
         </div>
       </div>

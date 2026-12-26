@@ -1,21 +1,36 @@
-import type { Audio, Trecho } from '../busca/contrato.ts'
+import type { Trecho } from '../busca/contrato.ts'
 
 /** Quantas medidas de volume por segundo a onda guarda. */
 const MEDIDAS = 100
 
-/** O volume (RMS) do áudio a cada 10 ms. */
-export function volumes({ amostras, taxa }: Audio): Float32Array {
+/** O volume (RMS) a cada 10 ms, de um áudio que chega aos pedaços. */
+export function criarVolumes(taxa: number) {
   const janela = taxa / MEDIDAS
-  const n = Math.ceil(amostras.length / janela)
-  const saida = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    const de = Math.floor(i * janela)
-    const ate = Math.min(amostras.length, Math.floor((i + 1) * janela))
-    let soma = 0
-    for (let k = de; k < ate; k++) soma += amostras[k]! * amostras[k]!
-    saida[i] = Math.sqrt(soma / Math.max(1, ate - de))
+  const prontos: number[] = []
+  let recebidas = 0
+  let soma = 0
+  let quantas = 0
+  const fechar = () => {
+    prontos.push(Math.sqrt(soma / quantas))
+    soma = 0
+    quantas = 0
   }
-  return saida
+  return {
+    por(amostras: Float32Array) {
+      let limite = Math.floor((prontos.length + 1) * janela)
+      for (let i = 0; i < amostras.length; i++) {
+        soma += amostras[i]! * amostras[i]!
+        quantas++
+        if (++recebidas < limite) continue
+        fechar()
+        limite = Math.floor((prontos.length + 1) * janela)
+      }
+    },
+    fim() {
+      if (quantas) fechar()
+      return Float32Array.from(prontos)
+    },
+  }
 }
 
 /**

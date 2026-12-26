@@ -1,8 +1,7 @@
 import type { Molde } from './catalogo.ts'
-import { PARAMETROS as P } from './parametros.ts'
+import type { Espectro } from './contrato.ts'
+import { PARAMETROS as P, POR_DB } from './parametros.ts'
 
-/** O volume é guardado em inteiros de 1/64 dB. */
-export const POR_DB = 64
 /** Quanto vale um ponto que concorda. Inteiro, para o desconto de 0,3 também ser. */
 export const VOTO = 20
 /** Pontos por molde: os votos são contados em um byte. */
@@ -135,3 +134,10 @@ function acharSilencio(db: Int16Array, quadros: number) {
 }
 
 export type Casador = ReturnType<typeof criarCasador>
+
+/** Um casador já com o espectro do vídeo. */
+export function abrirCasador(modulo: WebAssembly.Module, { quadros, db }: Espectro): Casador {
+  const casador = criarCasador(modulo, quadros)
+  casador.db.set(db)
+  return casador
+}
