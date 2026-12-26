@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from '../../../src/abertura/sons.ts'
@@ -13,6 +14,74 @@ test('a tela inicial cabe em toda largura e não baixa a busca nem áudio', asyn
   await conferirLarguras(page)
   await page.waitForLoadState('networkidle')
   expect(pedidos.filter((u) => /qcat|wasm|trabalhador|tons|mp3/.test(u))).toEqual([])
+})
+
+test('numa janela larga e baixa, a tela inicial cabe sem rolar', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 730 })
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Créditos dos sons' })).toBeInViewport({ ratio: 1 })
+  const sobra = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+  await expect.poll(sobra).toBe(0)
+})
+
+/** Segundos de cada gravação: dois arquivos trocados entre si aparecem aqui. */
+const DURACOES: Record<string, number> = {
+  'Air Horn': 2.09,
+  'Sad Trombone': 3.89,
+  'Cha Ching Register': 2.05,
+  Crickets: 4.8,
+  'Drum Roll': 1.72,
+  '5 Sec Crowd Cheer': 5,
+  'Rewind Time Sound': 4.29,
+  'Ta Da': 1.64,
+  'Dun Dun Dun': 2.39,
+  'Camera Shutter Click': 0.37,
+}
+/** São só estalos: com a medida dos outros, os picos deles passariam muito dos demais. */
+const DE_ESTALOS = ['Camera Shutter Click', 'Rewind Time Sound']
+
+/** A duração e o volume em LUFS: o maior trecho de 400 ms com o filtro K da ITU-R BS.1770. */
+const medir = (page: Page, mp3: string) =>
+  page.evaluate(async (base64) => {
+    // Os números do filtro K só valem a 48 kHz.
+    const TAXA = 48_000
+    const JANELA = 0.4 * TAXA
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+    const som = await new OfflineAudioContext(2, 1, TAXA).decodeAudioData(bytes.buffer)
+    const ctx = new OfflineAudioContext(2, som.length + 2 * JANELA, TAXA)
+    const fonte = ctx.createBufferSource()
+    fonte.buffer = som
+    fonte
+      .connect(
+        ctx.createIIRFilter(
+          [1.53512485958697, -2.69169618940638, 1.19839281085285],
+          [1, -1.69065929318241, 0.73248077421585],
+        ),
+      )
+      .connect(ctx.createIIRFilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621]))
+      .connect(ctx.destination)
+    fonte.start(JANELA / TAXA)
+    const filtrado = await ctx.startRendering()
+    const [a, b] = [filtrado.getChannelData(0), filtrado.getChannelData(1)]
+    let soma = 0
+    let maior = 0
+    for (let i = 0; i < a.length; i++) {
+      soma += a[i]! ** 2 + b[i]! ** 2
+      if (i >= JANELA) soma -= a[i - JANELA]! ** 2 + b[i - JANELA]! ** 2
+      maior = Math.max(maior, soma)
+    }
+    return { dura: som.duration, volume: 10 * Math.log10(maior / JANELA) - 0.691 }
+  }, mp3)
+
+test('cada gravação é a do seu som, e o volume é parecido entre elas', async ({ page }) => {
+  await page.goto('/')
+  for (const { nome, arquivo } of SONS_DA_ABERTURA) {
+    const mp3 = readFileSync(`src/abertura/sons/${arquivo}.mp3`, 'base64')
+    const { dura, volume } = await medir(page, mp3)
+    expect(Math.abs(dura - DURACOES[nome]!), `${nome} dura ${dura} s`).toBeLessThan(0.015)
+    const alvo = DE_ESTALOS.includes(nome) ? -21 : -18
+    expect(Math.abs(volume - alvo), `${nome} tem ${volume} LUFS`).toBeLessThan(0.5)
+  }
 })
 
 interface Tocada {
@@ -140,6 +209,42 @@ test('apertar um botão no meio do passeio das luzes acaba com o passeio', async
   await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
   await page.clock.runFor(1260)
   await expect(aceso(page)).toHaveText('Crickets')
+})
+
+test('se o sistema suspender o áudio, o próximo botão o acorda', async ({ page }) => {
+  await anotarTocadas(page)
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super()
+        Object.assign(window, { ctx: this })
+      }
+    }
+  })
+  const estado = () => page.evaluate(() => (window as unknown as { ctx: AudioContext }).ctx.state)
+  await page.goto('/')
+  await botaoDe(page, 'Ta Da').click()
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
+  await page.evaluate(() => (window as unknown as { ctx: AudioContext }).ctx.suspend())
+  expect(await estado()).toBe('suspended')
+  await botaoDe(page, 'Camera Shutter Click').click()
+  await expect.poll(estado).toBe('running')
+  await expect(aceso(page)).toHaveCount(0)
+})
+
+test('"Carregando" só aparece se o arquivo demorar', async ({ page }) => {
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  await page.route('**/crickets-*.mp3', () => {})
+  await page.goto('/')
+  const botao = botaoDe(page, 'Crickets')
+  await botao.click()
+  await expect(aceso(page)).toHaveText('Crickets')
+  await page.clock.runFor(200)
+  await expect(page.getByRole('status')).toHaveText('')
+  await expect(botao).toHaveAttribute('aria-busy', 'false')
+  await page.clock.runFor(100)
+  await expect(botao).toHaveAttribute('aria-busy', 'true')
 })
 
 test('um arquivo que nunca chega conta como falha', async ({ page }) => {
