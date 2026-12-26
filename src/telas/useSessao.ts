@@ -121,36 +121,33 @@ export function useSessao(buscaDosVideos: Busca | null) {
     else dizer(`Busca terminada: ${n ? plural(n, 'som', 'sons') : 'nenhum som achado'}`)
   }, [mudar])
 
-  const abrir = useCallback(
-    async (
-      arquivo: string,
-      abrirMidia: (sinal: AbortSignal) => Promise<Midia>,
-      busca: Busca | null,
-    ) => {
+  const abrirArquivo = useCallback(
+    async (arquivo: File) => {
       interromper()
       const { signal: sinal } = (controle.current = new AbortController())
       setRecusa(null)
-      setAbrindo(arquivo)
+      setAbrindo(arquivo.name)
       irPara('video')
       let midia: Midia
       try {
-        midia = await abrirMidia(sinal)
+        midia = await abrirVideo(arquivo, sinal)
       } catch (e) {
         if (sinal.aborted) return
         const motivo = e instanceof ErroDeVideo ? e.motivo : 'ilegivel'
         setAbrindo(null)
-        setRecusa({ arquivo, motivo })
+        setRecusa({ arquivo: arquivo.name, motivo })
         irPara('inicio', true)
         return
       }
       if (sinal.aborted) return midia.fechar()
       if (agora.current?.midia.tocador.mudo) midia.tocador.porMudo(true)
+      const busca = buscaDosVideos
       const andamento = busca ? 0 : null
       trocar({ midia, busca, andamento, falha: null, sons: [], escolhido: null, trecho: null })
       setAbrindo(null)
       await procurar()
     },
-    [interromper, procurar, trocar],
+    [interromper, procurar, trocar, buscaDosVideos],
   )
   const tentarDeNovo = useCallback(() => {
     if (!agora.current?.falha) return
@@ -161,10 +158,6 @@ export function useSessao(buscaDosVideos: Busca | null) {
     void procurar()
   }, [mudar, procurar])
 
-  const abrirArquivo = useCallback(
-    (arquivo: File) => abrir(arquivo.name, (sinal) => abrirVideo(arquivo, sinal), buscaDosVideos),
-    [abrir, buscaDosVideos],
-  )
   const cancelar = useCallback(() => {
     interromper()
     irPara('inicio', true)

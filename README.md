@@ -34,6 +34,12 @@ O tom foi medido no áudio de cada som do catálogo, fora daqui: a média, em oi
 
 Trocar o catálogo pede um `tons.bin` novo. Sem ele, os sons novos ficam na cor neutra.
 
+## Os sons da abertura
+
+Os dez botões da primeira tela tocam gravações do SoundBible, sob a Creative Commons Attribution 3.0. São os únicos áudios que o site hospeda, em `src/abertura/sons/`, e cada um só é baixado quando alguém aperta o botão dele. A lista, em `src/abertura/sons.ts`, tem o autor e a página de cada som: dela saem os botões, a página de créditos e o trecho do `licencas.txt`.
+
+Som novo precisa de licença que permita hospedar, do crédito na lista e de um MP3 de até 80 kB e uns 5 segundos, sem estalo nas pontas e com volume perto de -18 LUFS (o maior trecho de 400 ms). Os que são só estalos, como o da câmera, ficam em -21.
+
 ## Como publicar
 
 Cada merge na `main` publica o site: o `deploy.yml` roda os testes, gera a imagem Docker (`ghcr.io/oliver-zyn/quale`) e pede o deploy na VPS por SSH, com os segredos do ambiente `producao`. Para voltar atrás, reverta o commit na `main`: uma imagem antiga não alcança quem já abriu a nova. O cache e os cabeçalhos ficam em `sws.toml`.
@@ -52,11 +58,12 @@ docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 | `src/busca/` | A busca: o catálogo, a comparação e os Web Workers. As telas só conhecem `contrato.ts` e `ligada.ts` |
 | `src/midia/` | Abrir o vídeo, ler o áudio, tocar e desenhar a onda |
 | `src/tons/` | O tom de cada som, que dá a cor dos botões |
-| `src/exemplo/` | O exemplo animado e a mesa da abertura, com os sons gerados e a busca de mentira |
+| `src/abertura/` | Os sons dos botões da abertura: as gravações, os créditos e quem toca |
 | `src/lista/` | "Meus sons": guardar no navegador, baixar e abrir a lista |
 | `src/telas/` e `src/pecas/` | As telas e os botões |
 | `src/estilo/tokens.css` | Todas as cores e medidas |
 | `src/site.ts` | O nome, a descrição e o endereço do site |
+| `testes/apoio/casos.ts` | Vídeos de sons conhecidos, para testar as telas: o teste troca o Web Worker da busca na rede |
 | `testes/videos/` | Vídeos de teste, refeitos por `gerar.sh` |
 
 ## Limites
@@ -64,4 +71,4 @@ docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 - Vídeos de até 500 MB e 5 minutos, em MP4, MOV ou WebM.
 - O site pronto traz uma política de segurança que proíbe qualquer pedido para fora. Ela fica em `vite.config.ts` e, para os Web Workers, no cabeçalho de `sws.toml`.
 
-A letra é a Gabarito, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); nenhum áudio deles está aqui. O site pronto leva essas licenças em `licencas.txt`.
+A letra é a Gabarito, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); o único áudio deles aqui são as dez gravações da abertura. O site pronto leva essas licenças e os créditos em `licencas.txt`.
