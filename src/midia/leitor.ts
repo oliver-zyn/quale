@@ -9,7 +9,7 @@ import {
   QTFF,
   WEBM,
 } from 'mediabunny'
-import { criarPares } from './instantes.ts'
+import { comInstante } from './instantes.ts'
 import { type Medidas, medir, TAXA } from './medidas.ts'
 
 /** O que se pede a este Web Worker, um pedido de cada vez. Cancelar é encerrar o Web Worker. */
@@ -49,21 +49,27 @@ function juntarCanais(canais: number, ler: (canal: number) => Float32Array) {
   return juntos
 }
 
-async function decodificar(faixa: InputAudioTrack, duracao: number): Promise<Medidas> {
-  const medidas = medir(duracao)
-  const pacotes = new EncodedPacketSink(faixa).packets(undefined, undefined, { metadataOnly: true })
-  const pares = criarPares(async () => (await pacotes.next()).value?.timestamp)
-  let avisou = performance.now()
+/** O áudio em um canal, bloco a bloco. */
+async function* decodificar(faixa: InputAudioTrack) {
   for await (const bloco of new AudioSampleSink(faixa).samples()) {
     const { numberOfFrames, numberOfChannels, sampleRate, timestamp, duration } = bloco
-    const juntos = juntarCanais(numberOfChannels, (planeIndex) => {
+    const amostras = juntarCanais(numberOfChannels, (planeIndex) => {
       const canal = new Float32Array(numberOfFrames)
       bloco.copyTo(canal, { planeIndex, format: 'f32-planar' })
       return canal
     })
     bloco.close()
-    const instante = await pares.instante(timestamp, duration)
-    medidas.por(juntos, sampleRate, instante)
+    yield { amostras, sampleRate, timestamp, duration }
+  }
+}
+
+async function medirFaixa(faixa: InputAudioTrack, duracao: number): Promise<Medidas> {
+  const medidas = medir(duracao)
+  const pacotes = new EncodedPacketSink(faixa).packets(undefined, undefined, { metadataOnly: true })
+  const proximo = async () => (await pacotes.next()).value?.timestamp
+  let avisou = performance.now()
+  for await (const { bloco, instante } of comInstante(decodificar(faixa), proximo)) {
+    medidas.por(bloco.amostras, bloco.sampleRate, instante)
     if (performance.now() - avisou < AVISO) continue
     avisou = performance.now()
     const parte = Math.min(1, Math.max(0, instante / duracao))
@@ -88,7 +94,7 @@ async function lerArquivo(arquivo: File, duracao: number) {
     if (!faixa) return escopo.postMessage({ tipo: 'sem-audio' })
     comeco = Math.max(0, await faixa.getFirstTimestamp())
     sabe = await faixa.canDecode()
-    if (sabe) return entregar(await decodificar(faixa, duracao))
+    if (sabe) return entregar(await medirFaixa(faixa, duracao))
   } catch {
     // Um índice que a biblioteca não entende não condena o vídeo: o navegador ainda pode lê-lo.
   } finally {

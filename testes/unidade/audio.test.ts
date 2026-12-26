@@ -3,7 +3,7 @@ import type { Espectro } from '../../src/busca/contrato.ts'
 import { criarEspectro } from '../../src/busca/espectro.ts'
 import { PARAMETROS as P, POR_DB } from '../../src/busca/parametros.ts'
 import { criarConversor } from '../../src/midia/conversor.ts'
-import { criarPares } from '../../src/midia/instantes.ts'
+import { comInstante } from '../../src/midia/instantes.ts'
 import { medir, TAXA } from '../../src/midia/medidas.ts'
 import { ruido } from './busca/sintetico.ts'
 
@@ -140,10 +140,14 @@ describe('medidas do áudio', () => {
 describe('o instante de cada bloco', () => {
   const ler = async (pacotes: number[], blocos: [contado: number, duracao: number][]) => {
     const fila = [...pacotes]
-    const pares = criarPares(async () => fila.shift())
+    const decodificados = (async function* () {
+      for (const [timestamp, duration] of blocos) yield { timestamp, duration }
+    })()
     const r = []
-    for (const [contado, duracao] of blocos)
-      r.push(+(await pares.instante(contado, duracao)).toFixed(3))
+    for await (const { bloco, instante } of comInstante(decodificados, async () => fila.shift())) {
+      expect(bloco.timestamp).toBe(blocos[r.length]![0])
+      r.push(+instante.toFixed(3))
+    }
     return r
   }
   const seguidos = (n: number, dura: number, de = 0): [number, number][] =>
@@ -166,11 +170,15 @@ describe('o instante de cada bloco', () => {
     expect(await ler(pacotes, seguidos(4, 0.02))).toEqual([0, 0.02, 0.04, 0.06])
   })
 
-  test('se os blocos não saem um de cada pacote, vale o que o navegador conta', async () => {
-    const pacotes = Array.from({ length: 60 }, (_, i) => i * 0.02)
-    const dobrados = await ler(pacotes, seguidos(30, 0.04))
-    expect(dobrados.at(-1)).toBe(1.16)
-    const partidos = await ler(pacotes, seguidos(60, 0.01))
-    expect(partidos.at(-1)).toBe(0.59)
+  test.each([
+    ['dois pacotes por bloco', 60, 30, 0.04],
+    ['dois blocos por pacote', 60, 60, 0.01],
+    ['quatro blocos por pacote', 60, 60, 0.005],
+    ['quatro blocos por pacote, num áudio curto', 2, 7, 0.005],
+    ['um pacote só', 1, 4, 0.005],
+  ])('%s: vale desde o começo o que o navegador conta', async (_, quantos, n, dura) => {
+    const pacotes = Array.from({ length: quantos }, (_, i) => i * 0.02)
+    const blocos = seguidos(n, dura)
+    expect(await ler(pacotes, blocos)).toEqual(blocos.map(([contado]) => +contado.toFixed(3)))
   })
 })
