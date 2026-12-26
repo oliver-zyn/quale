@@ -193,6 +193,7 @@
 /* Em janela baixa o vídeo é estreito, e o "Marcar trecho" desce para a segunda linha. */
 @media (min-width: 761px) and (max-height: 740px), (min-width: 1600px) and (max-height: 880px) {
   :root {
+    --alt-bloco-abertura: 104px;
     --resto-do-video: 124px;
     --larg-video-minima: 230px;
   }
