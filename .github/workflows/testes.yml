@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2]
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,7 +32,7 @@ jobs:
       - run: npm test
       - run: npm run build
       # O Chrome já vem na máquina do Actions.
-      - run: npm run test:tela -- --shard=${{ matrix.parte }}/2
+      - run: npm run test:tela -- --shard=${{ matrix.parte }}/3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
