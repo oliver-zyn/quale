@@ -32,7 +32,10 @@ describe('a página', { timeout: 20_000 }, () => {
     postMessage(p: Recebido) {
       this.recebidos.push(p)
       if (p.servico === 'preparar') void this.pronto(p.id, undefined)
-      if (p.servico === 'abrir') void this.pronto(p.id, WorkerFalso.todos[0] === this ? [BIPE] : [])
+      if (p.servico === 'abrir') {
+        const bipes = WorkerFalso.todos.indexOf(this) % EQUIPE ? [] : [BIPE]
+        void this.pronto(p.id, { bipes, espectro: p.espectro })
+      }
     }
     terminate() {
       this.fechado = true

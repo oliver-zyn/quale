@@ -7,23 +7,28 @@ const MEDIDAS = 100
 export function criarVolumes(taxa: number) {
   const janela = taxa / MEDIDAS
   const prontos: number[] = []
-  let recebidas = 0
+  /** Da janela aberta. */
   let soma = 0
   let quantas = 0
+  let faltam = Math.floor(janela)
   const fechar = () => {
     prontos.push(Math.sqrt(soma / quantas))
     soma = 0
     quantas = 0
+    const n = prontos.length
+    faltam = Math.floor((n + 1) * janela) - Math.floor(n * janela)
   }
   return {
     por(amostras: Float32Array) {
-      let limite = Math.floor((prontos.length + 1) * janela)
-      for (let i = 0; i < amostras.length; i++) {
-        soma += amostras[i]! * amostras[i]!
-        quantas++
-        if (++recebidas < limite) continue
-        fechar()
-        limite = Math.floor((prontos.length + 1) * janela)
+      for (let i = 0; i < amostras.length;) {
+        const ate = Math.min(amostras.length, i + faltam)
+        let s = 0
+        for (let k = i; k < ate; k++) s += amostras[k]! * amostras[k]!
+        soma += s
+        quantas += ate - i
+        faltam -= ate - i
+        i = ate
+        if (!faltam) fechar()
       }
     },
     fim() {

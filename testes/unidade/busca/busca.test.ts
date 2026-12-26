@@ -214,7 +214,8 @@ describe('trecho', () => {
     for (const som of catalogo.sons)
       for (const distancia of [som.distancia, 300, -300, 2 * n]) {
         const s = { ...som, distancia }
-        const { notas, costumes } = notasDoVideo(casador, s)
+        const { notas: noRascunho, costumes } = notasDoVideo(casador, s)
+        const notas = noRascunho.slice()
         for (const [de, ate] of [
           [0, 90],
           [400, 401],

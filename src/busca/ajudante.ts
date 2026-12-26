@@ -9,6 +9,7 @@ interface Espera {
 interface Opcoes {
   sinal?: AbortSignal
   aoAndar?: (a: Andamento) => void
+  transferir?: Transferable[]
 }
 
 /** Um Web Worker da busca, com promessas no lugar das mensagens. */
@@ -39,7 +40,7 @@ export class Ajudante {
   pedir<S extends Servico>(
     servico: S,
     pede: Servicos[S]['pede'],
-    { sinal, aoAndar }: Opcoes = {},
+    { sinal, aoAndar, transferir }: Opcoes = {},
   ): Promise<Servicos[S]['responde']> {
     return new Promise((ok, falhou) => {
       if (this.#fim) return falhou(this.#fim)
@@ -57,7 +58,7 @@ export class Ajudante {
         aoAndar,
       })
       sinal?.addEventListener('abort', cancelar, { once: true })
-      this.#enviar({ servico, id, ...pede } as unknown as Pedido)
+      this.#enviar({ servico, id, ...pede } as unknown as Pedido, transferir)
     })
   }
 
@@ -68,7 +69,7 @@ export class Ajudante {
     this.#esperas.clear()
   }
 
-  #enviar(p: Pedido | Cancelamento) {
-    this.#worker.postMessage(p)
+  #enviar(p: Pedido | Cancelamento, transferir: Transferable[] = []) {
+    this.#worker.postMessage(p, transferir)
   }
 }

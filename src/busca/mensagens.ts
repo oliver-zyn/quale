@@ -8,8 +8,14 @@ export interface Servicos {
     pede: { catalogo: ArrayBuffer; modulo: WebAssembly.Module; parte: number; partes: number }
     responde: void
   }
-  /** Devolve os bipes do vídeo. Só a primeira parte os procura: eles não dependem do catálogo. */
-  abrir: { pede: { video: number; espectro: Espectro }; responde: Achado[] }
+  /**
+   * O espectro vai e volta por transferência: serve ao Web Worker seguinte, sem uma cópia para cada
+   * um. Só a primeira parte procura os bipes, que não dependem da divisão do catálogo.
+   */
+  abrir: {
+    pede: { video: number; espectro: Espectro }
+    responde: { bipes: Achado[]; espectro: Espectro }
+  }
   procurar: { pede: { video: number }; responde: void }
   candidatos: { pede: { video: number; trecho: Trecho }; responde: Achado[] }
 }

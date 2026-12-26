@@ -69,7 +69,7 @@ async function atender(p: Pedido): Promise<Servicos[Pedido['servico']]['responde
       const { video, espectro } = p
       const sons = repartir(catalogo.sons, parte, partes)
       aberto = { video, busca: new BuscaNoVideo(abrirCasador(modulo, espectro), sons) }
-      return parte ? [] : nomearBipes(acharBipes(espectro), catalogo)
+      return { bipes: parte ? [] : nomearBipes(acharBipes(espectro), catalogo), espectro }
     }
     case 'procurar':
       return levar(p.id, buscaDo(p.video).procurar(), avisador(p.id))
@@ -95,7 +95,9 @@ escopo.onmessage = ({ data: p }) => {
   }
   const responder = async () => {
     try {
-      escopo.postMessage({ tipo: 'pronto', id: p.id, resultado: await atender(p) })
+      const resultado = await atender(p)
+      const devolver = p.servico === 'abrir' ? [p.espectro.db.buffer] : []
+      escopo.postMessage({ tipo: 'pronto', id: p.id, resultado }, devolver)
     } catch (e) {
       // De um pedido cancelado ninguém espera resposta.
       if (!(e instanceof Cancelado)) {

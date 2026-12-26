@@ -33,7 +33,8 @@ export function criarConversor(de: number, para: number): Conversor {
   /** Cada resultado anda `passo / fases` amostras na entrada. */
   const passo = de / g
   const fases = para / g
-  const meio = Math.ceil(MEIO * Math.max(1, de / para))
+  // Par, para a conta poder ir de quatro em quatro.
+  const meio = 2 * Math.ceil((MEIO / 2) * Math.max(1, de / para))
   const largura = 2 * meio
   const corte = CORTE * Math.min(1, para / de)
   const pesos = new Float32Array(fases * largura)
@@ -55,12 +56,24 @@ export function criarConversor(de: number, para: number): Conversor {
   const converter = (maximo: number) => {
     const cabem = Math.ceil(((cheio + 1) * fases) / passo) + 1
     if (saida.length < cabem) saida = new Float32Array(cabem)
+    // Copiar para constantes locais e somar em quatro partes, que não esperam uma pela outra, tira um
+    // quarto do tempo.
+    const x = entrada
+    const y = saida
     let n = 0
     let i = 0
     for (; i + largura <= cheio && n < maximo; n++) {
-      let soma = 0
-      for (let k = 0, p = fase * largura; k < largura; k++, p++) soma += entrada[i + k]! * pesos[p]!
-      saida[n] = soma
+      let a = 0
+      let b = 0
+      let c = 0
+      let d = 0
+      for (let k = i, p = fase * largura; k < i + largura; k += 4, p += 4) {
+        a += x[k]! * pesos[p]!
+        b += x[k + 1]! * pesos[p + 1]!
+        c += x[k + 2]! * pesos[p + 2]!
+        d += x[k + 3]! * pesos[p + 3]!
+      }
+      y[n] = a + b + c + d
       fase += passo
       i += Math.floor(fase / fases)
       fase %= fases

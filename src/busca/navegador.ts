@@ -87,10 +87,16 @@ export function criarBusca(): Busca {
   const abrirNaEquipe = async (espectro: Espectro, video: number, sinal: AbortSignal) => {
     const equipe = await chamarEquipe()
     sinal.throwIfAborted()
-    const bipes = await Promise.all(
-      equipe.map((a) => a.pedir('abrir', { video, espectro }, { sinal })),
-    )
-    return { equipe, bipes: bipes.flat() }
+    // Uma cópia só, que passa de um para o outro: a da página tem de ficar.
+    let emprestado = { ...espectro, db: espectro.db.slice() }
+    const bipes: Achado[] = []
+    for (const a of equipe) {
+      const pede = { video, espectro: emprestado }
+      const r = await a.pedir('abrir', pede, { sinal, transferir: [emprestado.db.buffer] })
+      emprestado = r.espectro
+      bipes.push(...r.bipes)
+    }
+    return { equipe, bipes }
   }
 
   const abrir = (espectro: Espectro, sinal: AbortSignal) => {
