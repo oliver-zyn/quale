@@ -46,9 +46,9 @@ export async function abrirConhecido(page: Page, caso = DEZ_SONS) {
   await trocarBusca(page, caso)
   await page.goto('/')
   await abrirVideo(page, video(caso.video))
-  // Ler o áudio de um vídeo longo leva alguns segundos.
+  // Ler o áudio de um vídeo longo leva alguns segundos, e mais com vários testes ao mesmo tempo.
   await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible({
-    timeout: 30_000,
+    timeout: 50_000,
   })
 }
 
@@ -62,15 +62,17 @@ export async function lerSons(page: Page) {
     .locator(SONS)
     .evaluateAll((l) => l.reduce((n, b) => n + Number((b as HTMLElement).dataset.vezes), 0))
   await page.locator(SONS).first().click()
-  const lidos: { nome: string; hora: string }[] = []
-  while (lidos.length < total) {
-    if (lidos.length) await page.getByRole('button', { name: 'Próximo som' }).click()
-    lidos.push({
-      nome: await page.locator('.dizeres > .nome').innerText(),
-      hora: await page.locator('.linha-de-cima .instante').innerText(),
-    })
-  }
-  return lidos
+  // Tudo numa ida só ao navegador: são dezenas de sons.
+  return page.evaluate(async (total) => {
+    const texto = (seletor: string) => document.querySelector<HTMLElement>(seletor)!.innerText
+    const lidos: { nome: string; hora: string }[] = []
+    while (lidos.length < total) {
+      if (lidos.length) document.querySelector<HTMLElement>('[title="Próximo som"]')!.click()
+      await new Promise(requestAnimationFrame)
+      lidos.push({ nome: texto('.dizeres > .nome'), hora: texto('.linha-de-cima .instante') })
+    }
+    return lidos
+  }, total)
 }
 
 export const posicao = (page: Page) =>
