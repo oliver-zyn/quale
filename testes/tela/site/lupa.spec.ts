@@ -107,8 +107,10 @@ test('"É este" vale para uma vez ou para todas, e "Desfazer" devolve todas', as
   const bonk = linha(page, 'bonk meme')
 
   await bonk.click()
+  await expect(horas(page)).toHaveText(['1:42?', '5:30?', '7:35?', '13:54?'])
   await page.getByRole('button', { name: 'É este nas 4 vezes: bonk meme' }).click()
   await expect(bonk).toContainText('4× bonk meme')
+  await expect(horas(page)).toHaveText(['1:42', '5:30', '7:35', '13:54'])
   await expect(page.locator('.aviso')).toContainText('Confirmado nas 4 vezes: bonk meme')
   expect(talvez(await lerSons(page))).toBe(0)
   await desfazer(page)
@@ -118,6 +120,8 @@ test('"É este" vale para uma vez ou para todas, e "Desfazer" devolve todas', as
 
   await bonk.click()
   await page.getByRole('button', { name: 'É este: bonk meme' }).click()
+  // As horas dizem quais ainda são "Talvez".
+  await expect(horas(page)).toHaveText(['1:42', '5:30?', '7:35?', '13:54?'])
   expect(talvez(await lerSons(page))).toBe(3)
   await desfazer(page)
   expect(await lerSons(page)).toEqual(antes)
@@ -200,4 +204,107 @@ test('a onda de 30 minutos se desenha sem travar a tela', async ({ page }) => {
     return maior
   })
   expect(pior, 'milissegundos entre dois quadros').toBeLessThan(200)
+})
+
+test('vídeo deitado em janela estreita: os controles não tapam o vídeo nem a onda', async ({
+  page,
+}) => {
+  test.slow()
+  await abrirConhecido(page, QUINZE_MINUTOS)
+  // 640 x 400 é a janela de 1280 x 800 com a letra a 200%.
+  const janelas = [[640, 400], [700, 700], [760, 640], [760, 900], [390, 844], [360, 740]] as const
+  for (const proporcao of [16 / 9, 4 / 3])
+    for (const [width, height] of janelas) {
+      await page
+        .locator('.folha')
+        .evaluate((el, p) => (el as HTMLElement).style.setProperty('--proporcao', String(p)), proporcao)
+      await mudarTamanho(page, { width, height })
+      const [palco, faixa, minutos, lista, controles] = await Promise.all(
+        ['.palco', '.faixa', '.minutos', '.indice', '.controles .bt'].map((seletor) =>
+          page.locator(seletor).evaluateAll((l) => {
+            const r = l.map((el) => el.getBoundingClientRect())
+            return {
+              topo: Math.min(...r.map((x) => x.top)),
+              base: Math.max(...r.map((x) => x.bottom)),
+            }
+          }),
+        ),
+      )
+      const onde = `${width} x ${height}, ${proporcao.toFixed(2)}`
+      expect(controles!.topo, onde).toBeGreaterThanOrEqual(palco!.base - 0.5)
+      expect(controles!.base, onde).toBeLessThanOrEqual(minutos!.topo + 0.5)
+      expect(lista!.base, onde).toBeLessThanOrEqual(minutos!.topo + 0.5)
+      expect(faixa!.topo, onde).toBeGreaterThan(controles!.topo)
+    }
+})
+
+test('vídeo deitado sem sons, no celular: os controles têm a largura da onda', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await abrirConhecido(page, { ...UM_MINUTO, sons: [] })
+  const [regua, faixa] = await Promise.all(
+    ['.regua', '.faixa'].map((s) => page.locator(s).boundingBox()),
+  )
+  expect(regua!.x + regua!.width).toBeCloseTo(faixa!.x + faixa!.width, 0)
+})
+
+test('"Mais" rola a lista, diz quantos faltam e, no fim, deixa o foco no último som', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await abrirConhecido(page, UM_MINUTO)
+  const mais = page.locator('.mais')
+  const abaixo = () =>
+    page.locator(SONS).evaluateAll((l) => {
+      const chao = document.querySelector('.rolo')!.getBoundingClientRect().bottom + 8
+      return l.filter((b) => b.getBoundingClientRect().bottom > chao).length
+    })
+  const rolado = () => page.locator('.rolo').evaluate((el) => el.scrollTop)
+  await expect(mais).toHaveText(`Mais ${await abaixo()}`)
+  const antes = await rolado()
+  await mais.click()
+  await expect.poll(rolado).toBeGreaterThan(antes + 50)
+  await mais.focus()
+  await expect(async () => {
+    if (await mais.count()) await mais.press('Enter', { timeout: 500 })
+    await expect(mais).toHaveCount(0, { timeout: 500 })
+  }).toPass()
+  await expect(page.locator(SONS).last()).toBeFocused()
+  await expect(page.locator(SONS).last()).toBeInViewport({ ratio: 0.99 })
+})
+
+test('com o dedo na lupa, ela mostra o mesmo pedaço até soltar', async ({ browser }) => {
+  const contexto = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const page = await contexto.newPage()
+  await abrirConhecido(page, OITO_SONS)
+  await escolher(page, 'Vine Boom')
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  const aro = () => page.locator('.contorno path').getAttribute('d')
+  // O aro desliza até o som.
+  await expect(async () => {
+    const d = await aro()
+    await page.waitForTimeout(100)
+    expect(await aro()).toBe(d)
+  }).toPass()
+  const antes = await aro()
+  const r = (await page.locator('.lente').boundingBox())!
+  const toque = await contexto.newCDPSession(page)
+  const dedo = (type: 'touchStart' | 'touchMove' | 'touchEnd', parte?: number) =>
+    toque.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        parte === undefined ? [] : [{ x: r.x + r.width * parte, y: r.y + r.height / 2 }],
+    })
+  const comeco = await posicao(page)
+  await dedo('touchStart', 0.5)
+  for (const parte of [0.4, 0.3, 0.2, 0.1, 0.02]) await dedo('touchMove', parte)
+  await expect.poll(() => posicao(page)).toBeLessThan(comeco)
+  await page.waitForTimeout(400)
+  expect(await aro()).toBe(antes)
+  await dedo('touchEnd')
+  await expect.poll(aro).not.toBe(antes)
+  await contexto.close()
 })

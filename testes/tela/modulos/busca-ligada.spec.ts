@@ -264,6 +264,36 @@ test('desfazer durante a busca não duplica nem deixa o som como decidido', asyn
   await expect(linhas).toHaveText(['0:02 Talvez Apito', '0:04 Talvez Sino'])
 })
 
+test('confirmar todas durante a busca: "Desfazer" devolve todas, com o que ela achou depois', async ({
+  page,
+}) => {
+  await trocarModulo(
+    page,
+    '/src/busca/ligada.ts',
+    buscaFalsa(`
+      const apito = (id, t) => ({ ...som('Apito', t, 'talvez'), id })
+      aoAchar([apito('a', 1), apito('b', 2.5), apito('c', 4)])
+      await esperar('seguir')
+      aoAchar([apito('a', 1), apito('b', 2.5), som('Sino', 4.1, 'talvez'), som('Buzina', 5)])
+      await esperar('acabar')`),
+  )
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  const chamar = (nome: string) =>
+    page.evaluate((n) => (window as unknown as Record<string, () => void>)[n]!(), nome)
+  const linhas = page.locator(SONS)
+  await escolher(page, 'Apito')
+  await page.getByRole('button', { name: 'É este nas 3 vezes: Apito' }).click()
+  await chamar('seguir')
+  await expect(linhas).toHaveText([/^3× Apito/, '0:05 Buzina'])
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  const deAgora = ['0:01 Talvez Apito', '0:02 Talvez Apito', '0:04 Talvez Sino', '0:05 Buzina']
+  await expect(linhas).toHaveText(deAgora)
+  await chamar('acabar')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(linhas).toHaveText(deAgora)
+})
+
 test('"Desfazer" depois de abrir outro vídeo não mexe no novo', async ({ page }) => {
   await trocarModulo(
     page,

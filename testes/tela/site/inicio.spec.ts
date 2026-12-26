@@ -520,3 +520,44 @@ test('a prévia do link tem endereço absoluto e imagem de 1200 por 630', async 
   const icone = html.match(/rel="icon" href="([^"]+)"/)![1]!
   expect((await page.request.get(icone)).headers()['content-type']).toContain('image/svg+xml')
 })
+
+test('com o som apontado rolado para fora, o aro fica na borda, sem se cruzar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const [width, height] of [[390, 844], [768, 1024]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    for (const [qual, para] of [['Sad Trombone', 9999], ['Rewind Time Sound', 0]] as const) {
+      await page.getByRole('button', { name: `Tocar o exemplo ${qual}` }).click()
+      await page.locator('.exemplos').evaluate((el, x) => el.scrollTo(x, 0), para)
+      // O pescoço do aro vai de `M` até a segunda reta, entre os dois ombros.
+      const pontas = () =>
+        page.locator('.contorno path').evaluate((el) => {
+          const d = el.getAttribute('d')!
+          const n = (r: RegExp) => Number(r.exec(d)![1])
+          return { a: n(/^M([-\d.]+)/), b: n(/H[-\d.]+Q([-\d.]+)/), dir: n(/L([-\d.]+)/) }
+        })
+      await expect.poll(async () => {
+        const { a, b, dir } = await pontas()
+        return a <= b && b <= dir && b - a < 1
+      }, `${qual} em ${width} px`).toBe(true)
+    }
+  }
+})
+
+test('com movimento reduzido, a onda do som que toca fica acesa inteira', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tocar o exemplo Crickets' }).click()
+  await expect(page.locator('.exemplo.tocando')).toHaveText('Crickets')
+  const onda = () =>
+    page
+      .locator('.exemplo.tocando canvas')
+      .evaluate((el) => (el as HTMLCanvasElement).toDataURL())
+  // Uma imagem por vez, por um pedaço do som: nenhuma pode ser diferente da primeira.
+  const imagens = new Set<string>()
+  for (let i = 0; i < 8; i++) {
+    imagens.add(await onda())
+    await page.waitForTimeout(100)
+  }
+  expect(imagens.size).toBe(1)
+})

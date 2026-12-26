@@ -140,6 +140,8 @@ test('arrastar a régua muda o volume, e o zero de um gesto não apaga o nível 
   const r = (await page.locator('.regua').boundingBox())!
   const [x, y] = [(parte: number) => r.x + r.width * parte, r.y + r.height / 2]
   await page.mouse.click(x(0.8), y)
+  // O contorno de foco é só para quem está no teclado.
+  await expect(page.locator('.regua')).toHaveCSS('outline-style', 'none')
   await page.mouse.move(x(0.8), y)
   await page.mouse.down()
   for (const parte of [0.6, 0.4, 0.2, -0.1]) await page.mouse.move(x(parte), y)
