@@ -141,7 +141,7 @@ function Abertura({ buscaLigada, aoEscolher, aoVerCreditos }: Omit<Props, 'recus
               <Forma
                 forma={forma}
                 atual={i === apontado}
-                dura={i === tocando ? dura : 0}
+                dura={i === tocando && !calmo() ? dura : 0}
               />
               <span className="rotulo">
                 <span className="nome">{nome}</span>
@@ -270,7 +270,7 @@ function useExemplos(fila: RefObject<HTMLOListElement | null>) {
 interface PropsDaForma {
   forma: string
   atual: boolean
-  /** Quantos segundos dura o som que começou agora, ou 0 se ele não toca. */
+  /** Quantos segundos a onda leva para acender, ou 0 para ficar parada. */
   dura: number
 }
 /** A onda de um som de exemplo. Enquanto ele toca, ela acende da esquerda para a direita. */
