@@ -40,12 +40,15 @@ export class Toque {
     fonte.buffer = gravacao
     fonte.connect(volume).connect(ctx.destination)
     await new Promise<void>((acabou) => {
-      fonte.onended = () => acabou()
       const parar = () => {
         volume.gain.setTargetAtTime(0, ctx.currentTime, SUMIR / 5)
         fonte.stop(ctx.currentTime + SUMIR)
       }
       sinal.addEventListener('abort', parar, { once: true })
+      fonte.onended = () => {
+        sinal.removeEventListener('abort', parar)
+        acabou()
+      }
       fonte.start()
       aoComecar()
     })
