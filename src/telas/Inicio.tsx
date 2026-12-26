@@ -166,7 +166,7 @@ function Demonstracao({ aoVerCreditos }: { aoVerCreditos: () => void }) {
             atual={i === aceso}
             aria-current={undefined}
             aria-busy={i === esperando}
-            aria-label={`Tocar o exemplo ${nome}`}
+            aria-label={`${i === esperando ? 'Carregando' : 'Tocar'} o exemplo ${nome}`}
             onClick={() => void apertar(i)}
           >
             <span className="nome">{nome}</span>
