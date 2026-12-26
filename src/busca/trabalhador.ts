@@ -103,6 +103,9 @@ escopo.onmessage = ({ data: p }) => {
       if (!(e instanceof Cancelado)) {
         const mensagem = e instanceof Error ? e.message : String(e)
         escopo.postMessage({ tipo: 'erro', id: p.id, mensagem })
+      } else if (p.servico === 'procurar' && aberto?.video === p.video) {
+        // A página já esqueceu este vídeo, e o de 30 min ocupa uns 25 MB aqui.
+        aberto = undefined
       }
     }
     cancelados.delete(p.id)

@@ -141,7 +141,8 @@ export function criarBusca(): Busca {
           ),
         )
       } catch (e) {
-        if (sinal.aborted) esquecerVideo(este)
+        // Quem parou no meio já soltou o vídeo.
+        esquecerVideo(este)
         throw e
       }
     },

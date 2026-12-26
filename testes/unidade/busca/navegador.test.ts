@@ -29,7 +29,9 @@ describe('a página', { timeout: 20_000 }, () => {
     constructor() {
       WorkerFalso.todos.push(this)
     }
-    postMessage(p: Recebido) {
+    postMessage(pedido: Recebido, transfer: Transferable[] = []) {
+      // Como no navegador: o que é transferido some de quem mandou.
+      const p = structuredClone(pedido, { transfer })
       this.recebidos.push(p)
       if (p.servico === 'preparar') void this.pronto(p.id, undefined)
       if (p.servico === 'abrir') {
@@ -127,6 +129,28 @@ describe('a página', { timeout: 20_000 }, () => {
     for (const w of [a, c]) expect(w!.id('cancelar')).toBe(w!.id('procurar'))
   })
 
+  test('depois de uma falha, um trecho marcado abre o vídeo outra vez', async () => {
+    const { som, resultado } = await comecar()
+    const b = WorkerFalso.todos[1]!
+    b.dizer({ tipo: 'erro', id: b.id('procurar')!, mensagem: 'faltou memória' })
+    await resultado
+    // Os outros foram cancelados e já soltaram o vídeo.
+    const aberto = b.id('abrir')
+    void busca.candidatos(som, { ini: 1, fim: 2 }, new AbortController().signal)
+    await ate(() => expect(b.id('candidatos')).toBeDefined())
+    expect(b.id('abrir')).not.toBe(aberto)
+  })
+
+  test('o espectro da página fica inteiro, para procurar de novo', async () => {
+    const som = { quadros: 1, db: new Int16Array([7]) }
+    await comecar(som)
+    expect([...som.db]).toEqual([7])
+    for (const w of WorkerFalso.todos) {
+      const aberto = w.recebidos.find((p) => p.servico === 'abrir')
+      expect(aberto?.servico === 'abrir' && aberto.espectro.quadros).toBe(1)
+    }
+  })
+
   test('cancelar avisa todos os Web Workers', async () => {
     const { controle, resultado } = await comecar()
     controle.abort()
@@ -214,6 +238,16 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
     expect(fim(3)).toBeUndefined()
     const partes = andamentos(3).map((r) => (r.tipo === 'andamento' ? r.andamento.parte : 0))
     expect(Math.max(...partes)).toBeLessThan(1)
+  })
+
+  test('cancelar a busca solta o vídeo', async () => {
+    noMeio(3, () => pedir({ servico: 'cancelar', id: 3 }))
+    pedir({ servico: 'procurar', id: 3, video: 1 })
+    pedir({ servico: 'candidatos', id: 4, video: 1, trecho: { ini: 1, fim: 2 } })
+    await esperar(4)
+    pedir({ servico: 'candidatos', id: 5, video: 1, trecho: { ini: 1, fim: 2 } })
+    await esperar(5)
+    expect(fim(5)).toMatchObject({ tipo: 'erro', mensagem: 'Este vídeo não está aberto.' })
   })
 
   test('no meio da busca, os parecidos já comparados vêm antes do fim dela', async () => {
