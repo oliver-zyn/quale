@@ -81,7 +81,7 @@ export function Dizeres(props: Props) {
               <Botao
                 key={s.id}
                 className="puro"
-                aria-label={`Ir para ${nomeNaTela(s)}, em ${tempo(s.instante)}`}
+                aria-label={irPara(s)}
                 onClick={() => aoIrPara(s)}
               >
                 {tempo(s.instante)}
@@ -93,6 +93,9 @@ export function Dizeres(props: Props) {
     </>
   )
 }
+
+const irPara = (som: SomNaTela) =>
+  `Ir para ${nomeNaTela(som)}, em ${tempo(som.instante)}${som.estado === 'talvez' ? ', talvez' : ''}`
 
 const Agora = ({ tocador }: { tocador: Tocador }) => useTocador(tocador, (t) => tempo(t.tempo))
 
@@ -119,10 +122,11 @@ function Vezes({ vezes, som, aoIrPara }: PropsDasVezes) {
             key={s.id}
             className="puro"
             aria-current={s === som || undefined}
-            aria-label={`Ir para ${nomeNaTela(s)}, em ${tempo(s.instante)}`}
+            aria-label={irPara(s)}
             onClick={() => aoIrPara(s)}
           >
             {tempoCurto(s.instante)}
+            {s.estado === 'talvez' && '?'}
           </Botao>
         ))}
       </div>
