@@ -37,7 +37,7 @@ const RECUSAS: Record<MotivoDaRecusa, (arquivo: string) => [titulo: string, text
     `${a} passa de ${LIMITE_MINUTOS} minutos. Exporte só a parte que interessa.`,
   ],
   'so-curto': (a) => [
-    'Este vídeo é longo demais para este navegador',
+    'Este vídeo passa do limite deste navegador',
     `Aqui o limite é de ${LIMITE_INTEIRO_MINUTOS} minutos e ${LIMITE_INTEIRO_MB} MB, e ${a} passa disso. Tente no Chrome do computador, exporte de novo em MP4 ou só a parte que interessa.`,
   ],
   leitura: (a) => [

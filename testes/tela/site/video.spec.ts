@@ -142,6 +142,20 @@ test('60 sons em meia hora cabem na tela, e o vídeo vai até o fim', async ({ p
     const mudo = (await page.locator('.mudo').boundingBox())!
     expect(fimDoRelogio, `${tamanho.width} px`).toBeLessThanOrEqual(mudo.x)
   }
+
+  // De pé, o vídeo é o mais estreito que há, e o relógio é o mais comprido.
+  await page.locator('.folha').evaluate((el) => el.style.setProperty('--proporcao', '0.5625'))
+  for (const tamanho of [...LARGURAS, { width: 1200, height: 745 }, { width: 1100, height: 760 }]) {
+    await mudarTamanho(page, tamanho)
+    const nome = `de pé, ${tamanho.width} × ${tamanho.height}`
+    const mudo = (await page.locator('.mudo').boundingBox())!
+    const tocador = (await page.getByRole('button', tocar).boundingBox())!
+    expect(mudo.y, nome).toBeCloseTo(tocador.y, 0)
+    if (tamanho.width <= 760) continue
+    const fundo = (seletor: string) =>
+      page.locator(seletor).evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(await fundo('.controles'), nome).toBeLessThanOrEqual(await fundo('.folha'))
+  }
 })
 
 test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) => {
@@ -330,7 +344,7 @@ test('sem ler aos poucos, o limite é de 5 minutos, e a recusa diz isso', async 
   await page.goto('/')
   await abrirVideo(page, video('longo.webm'))
   const recusa = page.getByRole('alert')
-  await expect(recusa).toContainText('Este vídeo é longo demais para este navegador')
+  await expect(recusa).toContainText('Este vídeo passa do limite deste navegador')
   await expect(recusa).toContainText('5 minutos e 500 MB')
   await conferirLarguras(page)
 })
