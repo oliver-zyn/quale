@@ -319,6 +319,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
     recusa,
     aberto,
     abrirArquivo,
+    interromper,
     cancelar,
     tentarDeNovo,
     tocarSom,

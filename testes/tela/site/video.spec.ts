@@ -121,9 +121,7 @@ test('um vídeo cancelado não toma o lugar do novo, e só um é lido de cada ve
   expect(await page.evaluate(() => (window as unknown as { juntas: number }).juntas)).toBe(1)
 })
 
-test('nada no catálogo: a tela oferece marcar um trecho e pedir a inclusão', async ({
-  page,
-}) => {
+test('nada no catálogo: a tela oferece marcar um trecho e pedir a inclusão', async ({ page }) => {
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
   await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
@@ -167,6 +165,31 @@ test('trocar de vídeo no meio: vale o último, solto na tela', async ({ page })
   await soltar(page, 'com-som.mp4')
   await expect(page.getByRole('heading', { name: 'com-som.mp4' })).toBeVisible()
   await expect(page.getByRole('button', tocar)).toBeVisible()
+})
+
+test('voltar aos créditos no meio da busca larga a busca; com ela pronta, dá para voltar ao vídeo', async ({
+  page,
+}) => {
+  await trocarBusca(page, DEZ_SONS, 3)
+  await page.goto('/#creditos')
+  const creditos = page.getByRole('heading', { name: 'Créditos dos sons' })
+  const voltar = page.getByRole('button', { name: 'Voltar ao vídeo' })
+  await expect(creditos).toBeVisible()
+  await soltar(page, DEZ_SONS.video)
+  await expect(page.locator(SONS)).toHaveCount(3)
+  await page.goBack()
+  await expect(creditos).toBeVisible()
+  await page.getByRole('button', { name: /^Meus sons/ }).click()
+  await expect(page.getByRole('heading', { name: 'Nada salvo ainda' })).toBeVisible()
+  await expect(voltar).toHaveCount(0)
+
+  await page.goBack()
+  await soltar(page, 'com-som.mp4')
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+  await page.goBack()
+  await expect(creditos).toBeVisible()
+  await voltar.click()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
 })
 
 test('um vídeo recusado não perde o que estava aberto', async ({ page }) => {
