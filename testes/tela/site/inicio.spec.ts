@@ -13,7 +13,7 @@ test('a tela inicial cabe em toda largura e não baixa a busca nem áudio', asyn
   await expect(page.getByText('ainda não está ligada')).toHaveCount(0)
   await conferirLarguras(page)
   await page.waitForLoadState('networkidle')
-  expect(pedidos.filter((u) => /qcat|wasm|trabalhador|tons|mp3/.test(u))).toEqual([])
+  expect(pedidos.filter((u) => /qcat|wasm|trabalhador|mp3/.test(u))).toEqual([])
 })
 
 test('numa janela larga e baixa, a tela inicial cabe sem rolar', async ({ page }) => {
@@ -84,6 +84,40 @@ test('cada gravação é a do seu som, e o volume é parecido entre elas', async
   }
 })
 
+test('a onda desenhada de cada som é a da gravação', async ({ page }) => {
+  await page.goto('/')
+  for (const { nome, arquivo, forma } of SONS_DA_ABERTURA) {
+    const picos = await page.evaluate(
+      async ([base64, n]) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+        const som = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes.buffer)
+        const canais = Array.from({ length: som.numberOfChannels }, (_, c) => som.getChannelData(c))
+        const picos = Array<number>(n).fill(0)
+        for (let i = 0; i < som.length; i++) {
+          const v = Math.abs(canais.reduce((s, c) => s + c[i]!, 0) / canais.length)
+          const k = Math.floor((i * n) / som.length)
+          picos[k] = Math.max(picos[k]!, v)
+        }
+        const maior = Math.max(...picos)
+        return picos.map((v) => (v / maior) * 35)
+      },
+      [readFileSync(`src/abertura/sons/${arquivo}.mp3`, 'base64'), forma.length] as const,
+    )
+    const erros = picos.map((v, i) => Math.abs(v - parseInt(forma[i]!, 36)))
+    // Cada navegador corta as pontas do MP3 de um jeito: um pico pode cair no pedaço vizinho.
+    const medio = erros.reduce((a, b) => a + b) / erros.length
+    expect(medio, nome).toBeLessThan(1.5)
+  }
+})
+
+test('num celular pequeno, "Escolher vídeo" aparece sem rolar', async ({ page }) => {
+  for (const [width, height] of [[375, 667], [360, 640]]) {
+    await mudarTamanho(page, { width: width!, height: height! })
+    await page.goto('/')
+    await expect(page.locator('label', { hasText: 'Escolher vídeo' })).toBeInViewport({ ratio: 1 })
+  }
+})
+
 interface Tocada {
   dura: number
   pico: number
@@ -139,7 +173,9 @@ const tocadas = (page: Page) =>
   page.evaluate(() => (window as unknown as { tocadas: Tocada[] }).tocadas)
 const botaoDe = (page: Page, nome: string) =>
   page.getByRole('button', { name: new RegExp(`^(Tocar|Carregando) o exemplo ${nome}$`) })
-const aceso = (page: Page) => page.locator('.demonstracao .atual')
+/** O exemplo que toca, e o que está na lupa. */
+const aceso = (page: Page) => page.locator('.exemplo.tocando')
+const apontado = (page: Page) => page.locator('.exemplo.atual')
 
 test('cada botão da abertura baixa a gravação dele ao ser apertado, uma vez só, e a toca', async ({
   page,
@@ -198,17 +234,17 @@ test('apertar outro botão troca o som, e a luz apaga quando ele acaba', async (
     .toBe(1)
 })
 
-test('apertar um botão no meio do passeio das luzes acaba com o passeio', async ({ page }) => {
+test('apertar um som no meio do passeio da lupa acaba com o passeio', async ({ page }) => {
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await anotarTocadas(page)
   await page.goto('/')
   await page.clock.runFor(840)
-  await expect(aceso(page)).toHaveText('Sad Trombone')
+  await expect(apontado(page)).toHaveText('Ta Da')
   await botaoDe(page, 'Crickets').click()
   await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
   await page.clock.runFor(1260)
-  await expect(aceso(page)).toHaveText('Crickets')
+  await expect(apontado(page)).toHaveText('Crickets')
 })
 
 test('se o sistema suspender o áudio, o próximo botão o acorda', async ({ page }) => {
@@ -362,6 +398,8 @@ test('os créditos abrem pelo teclado, com autor, página e licença de cada som
   expect(link.width).toBeLessThan(250)
   await botaoDe(page, SONS_DA_ABERTURA.at(-1)!.nome).focus()
   await page.keyboard.press('Tab')
+  await expect(page.locator('#arquivo')).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Créditos dos sons' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/#creditos$/)
@@ -385,13 +423,13 @@ test('os créditos abrem pelo teclado, com autor, página e licença de cada som
   await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
 })
 
-test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, nenhum', async ({
+test('ao abrir, a lupa passa pelos sons uma vez só; com movimento reduzido, fica parada', async ({
   page,
 }) => {
-  // Parado: senão o relógio também anda sozinho, e numa máquina lenta um botão passa sem ser visto.
+  // Parado: senão o relógio também anda sozinho, e numa máquina lenta um som passa sem ser visto.
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
-  // Conta os passos marcados: depois do último botão, não pode sobrar nenhum.
+  // Conta os passos marcados: depois do último som, não pode sobrar nenhum.
   await page.addInitScript(() => {
     const w = window as unknown as { passos: number }
     w.passos = 0
@@ -403,25 +441,26 @@ test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, 
   })
   const passos = () => page.evaluate(() => (window as unknown as { passos: number }).passos)
   await page.goto('/')
-  const nomes = await page.locator('.demonstracao .nome').allTextContents()
-  await expect(aceso(page)).toHaveCount(0)
+  const nomes = await page.locator('.exemplo .nome').allTextContents()
+  await expect(apontado(page)).toHaveText('Drum Roll')
   for (const nome of nomes) {
     await page.clock.runFor(420)
-    await expect(aceso(page)).toHaveText(nome)
+    await expect(apontado(page)).toHaveText(nome)
+    await expect(page.locator('.resposta')).toHaveText(`Este se chama ${nome}`)
   }
   await page.clock.runFor(420)
-  await expect(aceso(page)).toHaveCount(0)
+  await expect(apontado(page)).toHaveText('Drum Roll')
   const dados = await passos()
   expect(dados).toBeGreaterThanOrEqual(nomes.length)
   await page.clock.runFor(4200)
-  await expect(aceso(page)).toHaveCount(0)
+  await expect(apontado(page)).toHaveText('Drum Roll')
   expect(await passos(), 'o passeio acabou').toBe(dados)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
-  await expect(page.locator('.demonstracao')).toBeVisible()
+  await expect(page.locator('.exemplos')).toBeVisible()
   await page.clock.runFor(420)
-  await expect(aceso(page)).toHaveCount(0)
+  await expect(apontado(page)).toHaveText('Drum Roll')
 })
 
 test('no celular, a frase fala do celular, e não há onde soltar', async ({ browser }) => {
@@ -433,7 +472,7 @@ test('no celular, a frase fala do celular, e não há onde soltar', async ({ bro
   const page = await contexto.newPage()
   await page.goto('/')
   await expect(page.getByText('O vídeo não sai do seu celular.')).toBeVisible()
-  await expect(page.getByText('Solte o vídeo aqui')).toHaveCount(0)
+  await expect(page.getByText('solte o arquivo aqui')).toHaveCount(0)
   await contexto.close()
 })
 

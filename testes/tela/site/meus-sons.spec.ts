@@ -67,7 +67,7 @@ test('continua lá depois de recarregar, com a miniatura; buscar, tirar e desfaz
   ])
 })
 
-test('uma lista de antes abre igual: cor do tom, e neutra em som desconhecido', async ({
+test('uma lista de antes abre igual, sem trazer a busca nem mudar o que está guardado', async ({
   page,
 }) => {
   const deAntes = lista([
@@ -81,13 +81,12 @@ test('uma lista de antes abre igual: cor do tom, e neutra em som desconhecido', 
   page.on('request', (r) => pedidos.push(r.url()))
   await page.reload()
   await meusSons(page)
-  await expect(page.locator('.tom-2', { hasText: 'FAAAH' })).toHaveCount(1)
-  await expect(page.locator('li.tom-neutro')).toHaveCount(2)
-  expect(pedidos.filter((u) => /qcat|wasm/.test(u)), 'a cor não traz a busca').toEqual([])
+  await expect(page.locator(`${itens} .nome`)).toHaveText(['FAAAH', 'Som 2', 'Som 3'])
+  expect(pedidos.filter((u) => /qcat|wasm/.test(u))).toEqual([])
   expect(await guardado(page)).toBe(deAntes)
 
   // Apertar escolhe; tirar o escolhido passa a vez a quem fica no lugar.
-  const painel = page.locator('.painel-do-som')
+  const painel = page.locator('.lupa')
   await expect(painel).toContainText('FAAAH')
   await page.locator(itens, { hasText: 'Som 2' }).click()
   await page.getByRole('button', { name: 'Copiar nome: Som 2' }).click()
@@ -98,19 +97,7 @@ test('uma lista de antes abre igual: cor do tom, e neutra em som desconhecido', 
   await expect(painel).toContainText('Som 2')
 })
 
-test('sem o arquivo dos tons, tudo fica neutro, e a tela seguinte tenta de novo', async ({
-  page,
-}) => {
-  let pedidos = 0
-  await page.route('**/tons-*.bin', (rota) => (pedidos++ ? rota.continue() : rota.abort()))
-  await abrirConhecido(page)
-  await expect(page.locator('.mesa .tom-neutro')).toHaveCount(10)
-  await page.getByRole('button', { name: 'Salvar Metal pipe clang' }).click()
-  await meusSons(page)
-  await expect(page.locator('li.tom-4', { hasText: 'Metal pipe clang' })).toHaveCount(1)
-})
-
-test('no celular, um aviso de nome comprido não tapa o último botão', async ({ page }) => {
+test('no celular, um aviso de nome comprido não tapa o painel nem o último som', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   const nome = 'Umsomdenomeenormesemnenhumespaco com um nome bem comprido mesmo'
   const sons = [{ ...som(0), nome }, ...Array.from({ length: 12 }, (_, i) => som(i + 1))]
@@ -124,7 +111,10 @@ test('no celular, um aviso de nome comprido não tapa o último botão', async (
   await page.locator(itens).last().click()
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   const ultimo = (await page.locator(itens).last().boundingBox())!
-  expect(ultimo.y + ultimo.height).toBeLessThan((await aviso.boundingBox())!.y)
+  const painel = (await page.locator('.lupa').boundingBox())!
+  const emCima = (await aviso.boundingBox())!
+  expect(ultimo.y + ultimo.height).toBeLessThanOrEqual(painel.y)
+  expect(emCima.y + emCima.height).toBeLessThan(ultimo.y)
 
   // O lugar do aviso e o do painel somem com eles.
   await page.getByRole('button', { name: 'Desfazer' }).click()

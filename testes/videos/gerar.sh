@@ -41,6 +41,10 @@ f -i com-som.webm -map 0 -c copy -bsf:a "$buraco" buraco.webm
 f -i com-som.mp4 -map 0 -c copy -bsf:a "$buraco" buraco.mp4
 # Para os testes que dizem à busca o que responder (testes/apoio/casos.ts): só a duração importa.
 f -f lavfi -i "testsrc=s=180x320:r=12:d=22.5" -f lavfi -i "anoisesrc=a=0.02:d=22.5" "${h264[@]}" -crf 45 -c:a aac -b:a 24k dez-sons.mp4
+f -f lavfi -i "testsrc=s=180x320:r=6:d=35" -f lavfi -i "anoisesrc=a=0.02:d=35" "${h264[@]}" -crf 48 -c:a aac -b:a 16k meio-minuto.mp4
+# Deitado e com 15:56.
+f -f lavfi -i "smptebars=s=320x180:r=1/4:d=956" -f lavfi -i "aevalsrc='0.4*sin(2*PI*440*t)*lt(mod(t,47),1)':s=8000:d=956" \
+  "${h264[@]}" -c:a aac -b:a 8k quinze-minutos.mp4
 # MKV, que algumas ferramentas entregam com nome de MP4. O Chrome lê.
 f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${h264[@]}" -c:a aac -b:a 48k -f matroska mkv-com-outro-nome.mp4
 # O áudio inventado dos testes da busca, com os sons do catálogo de mentira.

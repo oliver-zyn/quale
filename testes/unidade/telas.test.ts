@@ -2,16 +2,22 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { SomAchado } from '../../src/busca/contrato.ts'
-import { barras, criarVolumes, donos } from '../../src/midia/onda.ts'
+import { barras, criarVolumes, donos, pontasNaOnda } from '../../src/midia/onda.ts'
 import type { SomNaTela } from '../../src/telas/sons.ts'
 import {
   ajustarTrecho,
   atualizar,
   destrocar,
   doAchado,
+  emLinhas,
+  janelaDoSom,
   janelaDoTrecho,
+  minutosDe,
+  paginaDe,
   paraOuvir,
+  soando,
   somDaVez,
+  vezesDe,
   vizinho,
 } from '../../src/telas/sons.ts'
 import { textoDoPedido } from '../../src/util/pedido.ts'
@@ -25,6 +31,7 @@ test('tempo em português', () => {
     '0:00,0',
   ])
   expect([tempoCurto(22.5), tempoCurto(600)]).toEqual(['0:22', '10:00'])
+  expect([tempo(1.98), tempoCurto(1.98)]).toEqual(['0:02,0', '0:02'])
   expect(simples('Atenção')).toBe('atencao')
 })
 
@@ -197,4 +204,70 @@ test('desfazer uma troca devolve a lista, e o que a busca achou enquanto isso', 
     ['b', 'talvez'],
   ])
   expect(destrocar([antes, marca], 's1', undefined, novos).map((s) => s.id)).toEqual(['a', 'b'])
+})
+
+const vez = (id: string, instante: number, pagina = id, resto = {}): SomNaTela => ({
+  id,
+  instante,
+  estado: 'certo',
+  nome: pagina,
+  pagina: `https://a.b/${pagina}`,
+  ...resto,
+})
+
+test('da terceira vez em diante, o som ocupa uma linha só, no lugar da primeira', () => {
+  const marca: SomNaTela = { id: 'm', instante: 6, estado: 'semnome', trecho: { ini: 6, fim: 7 } }
+  const sons = [
+    vez('a1', 1, 'a'),
+    vez('b1', 2, 'b'),
+    vez('a2', 3, 'a', { estado: 'talvez' }),
+    vez('b2', 4, 'b'),
+    vez('a3', 5, 'a'),
+    marca,
+    { ...marca, id: 'n', instante: 8 },
+    { ...marca, id: 'o', instante: 9 },
+  ]
+  const ids = (linhas: SomNaTela[][]) => linhas.map((l) => l.map((s) => s.id).join(' '))
+  expect(ids(emLinhas(sons))).toEqual(['a1 a2 a3', 'b1', 'b2', 'm', 'n', 'o'])
+  expect(ids(emLinhas(sons.filter((s) => s.id !== 'a2')))).toEqual(
+    ['a1', 'b1', 'b2', 'a3', 'm', 'n', 'o'],
+  )
+  expect(vezesDe(sons, sons[4]!).map((s) => s.id)).toEqual(['a1', 'a2', 'a3'])
+  expect(vezesDe(sons, marca)).toEqual([marca])
+})
+
+test('a lupa enquadra o som, sem passar do começo nem do fim do vídeo', () => {
+  const { ini, fim } = janelaDoSom(vez('a', 20, 'a', { dura: 4 }), 60)
+  expect(fim - ini).toBeCloseTo(7.6)
+  expect(ini).toBeLessThan(20)
+  expect(fim).toBeGreaterThan(24)
+  expect(janelaDoSom(vez('a', 0.2), 60).ini).toBe(0)
+  expect(janelaDoSom(vez('a', 59.8), 60).fim).toBeCloseTo(60)
+  expect(janelaDoSom(vez('a', 1), 2)).toEqual({ ini: 0, fim: 2 })
+})
+
+test('longe dos sons a lupa mostra uma página, de 1 minuto num vídeo longo', () => {
+  expect(paginaDe(478, 956)).toEqual({ ini: 420, fim: 480 })
+  expect(paginaDe(956, 956)).toEqual({ ini: 896, fim: 956 })
+  expect(paginaDe(1799, 1800)).toEqual({ ini: 1740, fim: 1800 })
+  expect(paginaDe(9, 35)).toEqual({ ini: 8, fim: 12 })
+  expect(paginaDe(1, 2)).toEqual({ ini: 0, fim: 2 })
+  const som = vez('a', 10, 'a', { dura: 2 })
+  expect([9.8, 10, 12.9, 13.1].map((t) => soando(som, t))).toEqual([false, true, true, false])
+})
+
+test('minutos só em vídeo longo, com hora em poucos', () => {
+  expect(minutosDe(179)).toEqual([])
+  const horas = (d: number) => minutosDe(d).filter((m) => m.comHora).map((m) => m.t / 60)
+  expect(minutosDe(956)).toHaveLength(15)
+  expect(horas(200)).toEqual([1, 2, 3])
+  expect(horas(956)).toEqual([5, 10, 15])
+  expect(horas(1800)).toEqual([10, 20])
+})
+
+test('por menor que seja a janela, o aro tem largura para ser visto, e não sai da onda', () => {
+  expect(pontasNaOnda({ ini: 25, fim: 50 }, 100, 400, 14)).toEqual([100, 200])
+  expect(pontasNaOnda({ ini: 900, fim: 903 }, 1800, 400, 14)[1]).toBeCloseTo(207.3, 1)
+  expect(pontasNaOnda({ ini: 0, fim: 3 }, 1800, 400, 14)).toEqual([0, 14])
+  expect(pontasNaOnda({ ini: 1797, fim: 1800 }, 1800, 400, 14)).toEqual([386, 400])
 })

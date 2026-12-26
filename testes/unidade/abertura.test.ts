@@ -2,17 +2,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { SONS_DA_ABERTURA } from '../../src/abertura/sons.ts'
 import { lerCatalogo } from '../../src/busca/catalogo.ts'
-import { lerTons, resumo } from '../../src/tons/tons.ts'
 
 const ler = (arquivo: string) => new Uint8Array(readFileSync(arquivo)).buffer
 
-test('os sons da abertura têm o nome do catálogo e o tom medido', async () => {
+test('os sons da abertura têm o nome do catálogo e a onda desenhada', async () => {
   const { sons } = await lerCatalogo(ler('src/busca/catalogo.qcat'))
-  const tons = lerTons(ler('src/tons/tons.bin'))
   expect(SONS_DA_ABERTURA).toHaveLength(10)
-  for (const { nome, tom, pagina } of SONS_DA_ABERTURA) {
+  for (const { nome, forma, pagina } of SONS_DA_ABERTURA) {
     expect(sons.find((s) => s.pagina === pagina)?.nome).toBe(nome)
-    expect(tons.get(resumo(pagina)), nome).toBe(tom)
+    expect(forma, nome).toMatch(/^[0-9a-z]{48}$/)
   }
 })
 

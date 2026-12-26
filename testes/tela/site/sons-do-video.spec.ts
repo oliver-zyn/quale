@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
   abrirConhecido,
@@ -16,6 +17,7 @@ import {
 import { DEZ_SONS } from '../../apoio/casos.ts'
 
 const { duracao: DURACAO } = DEZ_SONS
+const nomeNaLupa = (page: Page) => page.locator('.dizeres > .nome')
 
 test('os sons surgem durante a busca, e cancelar volta ao início', async ({ page }) => {
   await trocarBusca(page, DEZ_SONS, 3)
@@ -41,8 +43,9 @@ test('tocar, ir até um som, copiar o nome e salvar', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
 
   await page.locator(SONS, { hasText: 'FAAAH' }).click()
-  await expect(page.locator('.bloco.atual')).toHaveText('FAAAH 0:11,5')
-  await expect(page.locator('.painel-do-som .nome')).toHaveText('FAAAH')
+  await expect(page.locator('.item.atual')).toHaveText('0:11 FAAAH')
+  await expect(nomeNaLupa(page)).toHaveText('FAAAH')
+  await expect(page.locator('.linha-de-cima .instante')).toHaveText('0:11,5')
   // Espaço em cima de um nome pausa, sem voltar ao começo do som.
   await page.keyboard.press('Space')
   await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
@@ -59,47 +62,15 @@ test('tocar, ir até um som, copiar o nome e salvar', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Meus sons/ })).toHaveText('Meus sons 1')
 })
 
-test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }) => {
+test('abre com o primeiro som na lupa, e tudo cabe na janela', async ({ page }) => {
   await abrirConhecido(page)
-  const atual = page.locator('.bloco.atual')
-  await expect(atual).toHaveText('Metal pipe clang 0:02,0')
-  const painel = page.locator('.painel-do-som')
-  await expect(painel).toContainText('Metal pipe clang')
-  // Do agudo ao grave, com o "Talvez" também na cor dele.
-  for (const [nome, tom] of [
-    ['Metal pipe clang', 4],
-    ['Crowd Cheer', 3],
-    ['FAAAH', 2],
-    ['Drum Roll', 1],
-    ['Vine Boom', 0],
-    ['Fast swoosh', 0],
-  ] as const)
-    await expect(page.locator('.bloco', { hasText: nome })).toHaveClass(new RegExp(`tom-${tom}`))
-  const cores = await page
-    .locator('.bloco button')
-    .evaluateAll((l) => l.map((b) => getComputedStyle(b).borderTopColor))
-  expect(new Set(cores).size, 'cinco cores').toBe(5)
-  await expect(page.locator('.escala')).toHaveText('GraveAgudo')
+  await expect(page.locator('.item.atual')).toHaveText('0:02 Metal pipe clang')
+  await expect(nomeNaLupa(page)).toHaveText('Metal pipe clang')
+  await expect(page.locator('.linha-de-cima')).toContainText('0:02,0')
+  await expect(page.locator('.linha-de-cima')).toContainText('1 de 10')
 
-  // A onda tem a cor do som onde ele toca, e a neutra onde não há nenhum.
-  const naOnda = (t: number) =>
-    page.locator('.onda').evaluate((el, parte) => {
-      const canvas = el as HTMLCanvasElement
-      const barra = Math.floor((canvas.clientWidth * parte) / 5)
-      const x = Math.floor(((barra * 5 + 1.5) * canvas.width) / canvas.clientWidth)
-      const [r, g, b] = canvas.getContext('2d')!.getImageData(x, canvas.height / 2, 1, 1).data
-      return `rgb(${r}, ${g}, ${b})`
-    }, t / DURACAO)
-  const corDo = (nome: string) =>
-    page
-      .locator('.bloco button', { hasText: nome })
-      .evaluate((b) => getComputedStyle(b).borderTopColor)
-  expect(await naOnda(2.3)).toBe(await corDo('Metal pipe clang'))
-  expect(await naOnda(11.9)).toBe(await corDo('FAAAH'))
-  expect(cores).not.toContain(await naOnda(1))
-
-  // No computador tudo cabe na janela: quem rola é a mesa.
-  for (const [width, height] of [[1920, 1080], [1920, 800], [1366, 657], [1024, 768], [1280, 800], [1280, 745]]) {
+  // Quem rola é a lista.
+  for (const [width, height] of [[1920, 1080], [1920, 800], [1366, 657], [1024, 768], [1280, 800], [1280, 745], [390, 844], [360, 740]]) {
     await mudarTamanho(page, { width: width!, height: height! })
     const sobra = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
     expect(sobra, `${width} x ${height}`).toBeLessThanOrEqual(0)
@@ -112,23 +83,38 @@ test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }
       return sobra
     })
     expect(emPe, `em pé, ${width} x ${height}`).toBeLessThanOrEqual(0)
+    await expect(page.getByRole('button', { name: /^Copiar nome/ })).toBeInViewport({ ratio: 1 })
   }
+})
 
-  // As ações ficam em cima da mesa; no celular, presas embaixo.
-  const lugar = async () => (await painel.boundingBox())!
-  const mesa = (await page.locator('.mesa').boundingBox())!
-  const emCima = await lugar()
-  expect(emCima.y + emCima.height).toBeLessThan(mesa.y)
-  await mudarTamanho(page, { width: 390, height: 844 })
-  const embaixo = await lugar()
-  expect(embaixo.y + embaixo.height).toBeCloseTo(844, 0)
+test('a onda acende onde há som, e o dourado é o da lupa', async ({ page }) => {
+  await abrirConhecido(page)
+  const naOnda = (t: number) =>
+    page.locator('.faixa .onda').evaluate((el, parte) => {
+      const canvas = el as HTMLCanvasElement
+      const barra = Math.floor((canvas.clientWidth * parte) / 5)
+      const x = Math.floor(((barra * 5 + 1.5) * canvas.width) / canvas.clientWidth)
+      const [r, g, b] = canvas.getContext('2d')!.getImageData(x, canvas.height / 2, 1, 1).data
+      return `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`
+    }, t / DURACAO)
+  const token = (nome: string) =>
+    page.evaluate(
+      (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(),
+      nome,
+    )
+  expect(await naOnda(2.3), 'o som da lupa').toBe(await token('--cor-lente-som'))
+  expect(await naOnda(11.9), 'outro som').toBe(await token('--cor-onda-som'))
+  expect(await naOnda(14), 'nenhum').toBe(await token('--cor-onda'))
+  await escolher(page, 'FAAAH')
+  await expect.poll(() => naOnda(11.9)).toBe(await token('--cor-lente-som'))
+  expect(await naOnda(2.3)).toBe(await token('--cor-onda-som'))
 })
 
 test('apertar um som toca só o pedaço dele; tocar o vídeo passa a vez de som em som', async ({
   page,
 }) => {
   await abrirConhecido(page)
-  const atual = page.locator('.bloco.atual')
+  const atual = page.locator('.item.atual')
   const parado = page.getByRole('button', { name: 'Tocar', exact: true })
   await escolher(page, 'bonk meme')
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -140,7 +126,7 @@ test('apertar um som toca só o pedaço dele; tocar o vídeo passa a vez de som 
   await parado.click()
   await expect(atual).toContainText('Cartoon boing sfx')
   await expect(atual).toContainText('FAAAH')
-  await expect(page.locator('.painel-do-som')).toContainText('FAAAH')
+  await expect(page.locator('.lupa')).toContainText('FAAAH')
 })
 
 test('"Talvez" se confirma ou se troca por um parecido', async ({ page }) => {
@@ -180,7 +166,7 @@ test('marcar um trecho, ouvir só ele, comparar e escolher', async ({ page }) =>
 
   await page.getByRole('button', { name: 'É este: sonic ring' }).click()
   await expect(page.locator(SONS)).toHaveCount(11)
-  await expect(page.locator('.bloco.atual')).toContainText('sonic ring')
+  await expect(page.locator('.item.atual')).toContainText('sonic ring')
 })
 const segundos = (t: string) => Number(t.split(':')[1]!.replace(',', '.'))
 
@@ -189,7 +175,7 @@ test('arrastar outro trecho com um aberto não tira a onda do lugar', async ({ p
   await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
   await expect(page.getByRole('button', { name: 'Tirar da lista' })).toBeVisible()
-  const lugar = () => page.locator('.trilha').boundingBox()
+  const lugar = () => page.locator('.trilha.faixa').boundingBox()
   const antes = (await lugar())!
   await page.mouse.move(antes.x + 80, antes.y + 20)
   await page.mouse.down()
@@ -199,7 +185,7 @@ test('arrastar outro trecho com um aberto não tira a onda do lugar', async ({ p
   await page.mouse.up()
   expect(await lugar()).toEqual(antes)
   // O trecho novo não é mais do FAAAH.
-  await expect(page.getByRole('heading', { name: /./ }).nth(1)).toBeFocused()
+  await expect(page.locator('.painel h2')).toBeFocused()
   await expect(page.getByRole('button', { name: 'Tirar da lista' })).toHaveCount(0)
 })
 
@@ -327,12 +313,12 @@ test('o painel de um som da lista deixa tirar, com desfazer, e fechar não muda 
   await expect(desfazer).toBeFocused()
 })
 
-test('nome comprido cabe no botão e no painel, em toda largura', async ({ page }) => {
+test('nome comprido cabe na lista e na lupa, em toda largura', async ({ page }) => {
   const nome = 'Umsomdenomeenormesemnenhumespaco com um nome bem comprido'
   await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   await page.evaluate((nome) => {
-    for (const el of document.querySelectorAll('.bloco.atual .nome, .painel-do-som .nome'))
+    for (const el of document.querySelectorAll('.item.atual .nome, .dizeres > .nome'))
       el.textContent = nome
   }, nome)
   // A última é o computador de 1280 com o zoom em 200%.
@@ -342,8 +328,8 @@ test('nome comprido cabe no botão e no painel, em toda largura', async ({ page 
       const ruins: string[] = []
       if (document.documentElement.scrollWidth > innerWidth) ruins.push('rola de lado')
       for (const [de, dentro] of [
-        ['.bloco.atual .nome', '.bloco.atual button'],
-        ['.painel-do-som .nome', '.painel-do-som'],
+        ['.item.atual .nome', '.item.atual button'],
+        ['.dizeres > .nome', '.lupa'],
       ] as const) {
         const n = document.querySelector(de)!
         const a = n.getBoundingClientRect()
@@ -351,10 +337,11 @@ test('nome comprido cabe no botão e no painel, em toda largura', async ({ page 
         const sai = a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom
         if (sai || n.scrollWidth > n.clientWidth + 1) ruins.push(`${de} cortado`)
       }
-      const topos = [...document.querySelectorAll('.painel-do-som .bt')].map((b) =>
-        Math.round(b.getBoundingClientRect().top),
-      )
-      if (new Set(topos).size > 1) ruins.push('ações em duas linhas')
+      const linhas = [...document.querySelectorAll('.dizeres .acoes .bt')].map((b) => {
+        const { top, bottom } = b.getBoundingClientRect()
+        return Math.round((top + bottom) / 2)
+      })
+      if (new Set(linhas).size > 1) ruins.push('ações em duas linhas')
       return ruins
     })
     expect(problemas, `${tamanho.width} px`).toEqual([])
@@ -416,8 +403,8 @@ test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({
     if (!parada.visivel) semFoco.push(parada.nome)
   }
   expect(semFoco).toEqual([])
-  // Topo, vídeo, painel do som escolhido, onda e os dez sons.
-  expect(paradas.size).toBe(3 + 3 + 4 + 1 + 10)
+  // Topo, controles, as duas ondas, som anterior e próximo, ações, marcar trecho e os dez sons.
+  expect(paradas.size).toBe(3 + 3 + 2 + 2 + 4 + 1 + 10)
 })
 
 test('com a aba escondida, pausa', async ({ page }) => {
@@ -448,7 +435,7 @@ test('no toque, um toque na onda leva o vídeo e não marca trecho', async ({ br
   })
   const page = await contexto.newPage()
   await abrirConhecido(page)
-  const r = (await page.locator('.trilha').boundingBox())!
+  const r = (await page.locator('.trilha.faixa').boundingBox())!
   const [x, y] = [(parte: number) => r.x + r.width * parte, r.y + 20]
   await page.touchscreen.tap(x(0.3), y)
   expect(await posicao(page)).toBeCloseTo(DURACAO * 0.3, 0)
@@ -467,7 +454,7 @@ test('no toque, um toque na onda leva o vídeo e não marca trecho', async ({ br
   expect(await posicao(page)).toBeCloseTo(DURACAO * 0.8, 0)
   await expect(page.locator('.painel')).toHaveCount(0)
 
-  // O painel abre no lugar da mesa, mesmo com a página rolada até o fim dela.
+  // O painel abre no lugar do som, mesmo com a página rolada até o fim.
   await page.evaluate(() => scrollTo(0, 1e5))
   await page.getByRole('button', { name: 'Marcar trecho' }).tap()
   await expect(page.locator('.painel h2')).toBeInViewport()

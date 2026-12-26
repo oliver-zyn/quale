@@ -46,12 +46,32 @@ export async function abrirConhecido(page: Page, caso = DEZ_SONS) {
   await trocarBusca(page, caso)
   await page.goto('/')
   await abrirVideo(page, video(caso.video))
-  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
+  // Ler o áudio de um vídeo longo leva alguns segundos.
+  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
 }
 
-/** Aperta o botão do som, que passa a ser o do painel. */
+/** Aperta o som, que passa a ser o da lupa. */
 export const escolher = (page: Page, nome: string) =>
   page.locator(SONS, { hasText: nome }).first().click()
+
+/** Todos os sons do vídeo, um a um, como a lupa os mostra: o nome e a hora com décimos. */
+export async function lerSons(page: Page) {
+  const total = await page
+    .locator(SONS)
+    .evaluateAll((l) => l.reduce((n, b) => n + Number((b as HTMLElement).dataset.vezes), 0))
+  await page.locator(SONS).first().click()
+  const lidos: { nome: string; hora: string }[] = []
+  while (lidos.length < total) {
+    if (lidos.length) await page.getByRole('button', { name: 'Próximo som' }).click()
+    lidos.push({
+      nome: await page.locator('.dizeres > .nome').innerText(),
+      hora: await page.locator('.linha-de-cima .instante').innerText(),
+    })
+  }
+  return lidos
+}
 
 export const posicao = (page: Page) =>
   page
@@ -59,9 +79,9 @@ export const posicao = (page: Page) =>
     .getAttribute('aria-valuenow')
     .then(Number)
 
-/** Arrasta na onda de um instante a outro. */
+/** Arrasta na onda do vídeo inteiro, de um instante a outro. */
 export async function arrastar(page: Page, de: number, ate: number, duracao: number, solta = true) {
-  const r = (await page.locator('.trilha').boundingBox())!
+  const r = (await page.locator('.trilha.faixa').boundingBox())!
   const x = (t: number) => r.x + (r.width * t) / duracao
   await page.mouse.move(x(de), r.y + 20)
   await page.mouse.down()
@@ -103,7 +123,7 @@ const semContraste = () => {
   const ruins: string[] = []
   for (const el of document.querySelectorAll('#app *')) {
     if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('.so-leitor')) continue
-    if (el.closest(':disabled')) continue
+    if (el.closest(':disabled, [aria-disabled=true]')) continue
     const texto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
     const campo = el.matches('textarea, input:not([type=file])')
     if (!texto && !campo && !el.matches('svg.ic')) continue
@@ -113,9 +133,11 @@ const semContraste = () => {
     const razao = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
     if (razao < (texto ? 4.5 : 3)) ruins.push(`${el.textContent || el.tagName} ${razao.toFixed(2)}`)
   }
-  // O contorno de cada botão da mesa contra o fundo da página.
-  for (const el of document.querySelectorAll('.bloco button')) {
-    const a = brilho(cor(getComputedStyle(el).borderBottomColor))
+  // O contorno de cada botão e do som escolhido contra o que há em volta.
+  for (const el of document.querySelectorAll('.bt:not(:disabled), .item.atual button')) {
+    const contorno = cor(getComputedStyle(el).borderBottomColor)
+    if (contorno[3] === 0 || !el.checkVisibility({ visibilityProperty: true })) continue
+    const a = brilho(contorno)
     const b = brilho(fundo(el.parentElement))
     if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3)
       ruins.push(`contorno ${el.textContent}`)
@@ -141,7 +163,7 @@ export async function conferirTela(page: Page) {
   expect(pequenos, 'alvo de clique pequeno').toEqual([])
 
   const cobertos = await page.evaluate(() =>
-    [...document.querySelectorAll('.painel-do-som, .cands li')]
+    [...document.querySelectorAll('.dizeres, .cands li')]
       .filter((li) => {
         const a = li.querySelector('.nome')?.getBoundingClientRect()
         const b = li.querySelector('.acoes')?.getBoundingClientRect()
@@ -166,12 +188,12 @@ export const LARGURAS = [
   { width: 390, height: 844 },
   { width: 360, height: 740 },
 ]
-/** Muda a janela e espera os botões pararem no lugar novo. */
+/** Muda a janela e espera a tela parar no lugar novo. */
 export async function mudarTamanho(page: Page, tamanho: { width: number; height: number }) {
   await page.setViewportSize(tamanho)
   await page.evaluate(async () => {
     const lugares = () =>
-      [...document.querySelectorAll('.bloco')]
+      [...document.querySelectorAll('.item, .lupa, .exemplo')]
         .map((l) => Object.values(l.getBoundingClientRect().toJSON()).join())
         .join(';')
     for (let iguais = 0, antes = ''; iguais < 5;) {
