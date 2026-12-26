@@ -94,6 +94,9 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
   },
+  // Só o Web Worker a usa. Sem isto, o servidor de desenvolvimento a descobre no primeiro vídeo e
+  // recarrega a página.
+  optimizeDeps: { include: ['mediabunny'] },
   preview: { headers: { 'Content-Security-Policy': cabecalho } },
   test: { include: ['testes/unidade/**/*.test.ts'] },
 })

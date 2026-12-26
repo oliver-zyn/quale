@@ -63,5 +63,8 @@ export const PARAMETROS = {
   folgaTrecho: 0.3,
 } as const
 
+/** O volume é guardado em inteiros de 1/64 dB. */
+export const POR_DB = 64
+
 export const segundos = (quadros: number) => (quadros * PARAMETROS.salto) / PARAMETROS.taxa
 export const quadros = (segundos: number) => (segundos * PARAMETROS.taxa) / PARAMETROS.salto

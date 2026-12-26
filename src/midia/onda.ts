@@ -1,33 +1,48 @@
-import type { Audio, Trecho } from '../busca/contrato.ts'
+import type { Trecho } from '../busca/contrato.ts'
 
 /** Quantas medidas de volume por segundo a onda guarda. */
 const MEDIDAS = 100
 
-/** O volume (RMS) do áudio a cada 10 ms. */
-export function volumes({ amostras, taxa }: Audio): Float32Array {
+/** O volume (RMS) a cada 10 ms, de um áudio que chega aos pedaços. */
+export function criarVolumes(taxa: number) {
   const janela = taxa / MEDIDAS
-  const n = Math.ceil(amostras.length / janela)
-  const saida = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
-    const de = Math.floor(i * janela)
-    const ate = Math.min(amostras.length, Math.floor((i + 1) * janela))
-    let soma = 0
-    for (let k = de; k < ate; k++) soma += amostras[k]! * amostras[k]!
-    saida[i] = Math.sqrt(soma / Math.max(1, ate - de))
+  const prontos: number[] = []
+  /** Da janela aberta. */
+  let soma = 0
+  let quantas = 0
+  let faltam = Math.floor(janela)
+  const fechar = () => {
+    prontos.push(Math.sqrt(soma / quantas))
+    soma = 0
+    quantas = 0
+    const n = prontos.length
+    faltam = Math.floor((n + 1) * janela) - Math.floor(n * janela)
   }
-  return saida
+  return {
+    por(amostras: Float32Array) {
+      for (let i = 0; i < amostras.length;) {
+        const ate = Math.min(amostras.length, i + faltam)
+        let s = 0
+        for (let k = i; k < ate; k++) s += amostras[k]! * amostras[k]!
+        soma += s
+        quantas += ate - i
+        faltam -= ate - i
+        i = ate
+        if (!faltam) fechar()
+      }
+    },
+    fim() {
+      if (quantas) fechar()
+      return Float32Array.from(prontos)
+    },
+  }
 }
 
 /**
  * Reduz os volumes a `n` barras de 0 a 1, cada uma com o momento mais alto do seu pedaço. Vista de
  * perto, a partir do segundo `ini`, a onda guarda a altura que tem no vídeo inteiro.
  */
-export function barras(
-  volumes: Float32Array,
-  duracao: number,
-  n: number,
-  ini = 0,
-): Float32Array {
+export function barras(volumes: Float32Array, duracao: number, n: number, ini = 0): Float32Array {
   const saida = new Float32Array(n)
   const porBarra = (duracao * MEDIDAS) / n
   const maior = volumes.reduce((a, b) => Math.max(a, b), 0)

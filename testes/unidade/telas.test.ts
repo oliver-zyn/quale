@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { SomAchado } from '../../src/busca/contrato.ts'
-import { barras, donos, volumes } from '../../src/midia/onda.ts'
+import { barras, criarVolumes, donos } from '../../src/midia/onda.ts'
 import type { SomNaTela } from '../../src/telas/sons.ts'
 import {
   ajustarTrecho,
@@ -28,15 +28,21 @@ test('tempo em português', () => {
   expect(simples('Atenção')).toBe('atencao')
 })
 
+const volumes = (amostras: Float32Array, taxa: number) => {
+  const v = criarVolumes(taxa)
+  for (let i = 0; i < amostras.length; i += 77) v.por(amostras.subarray(i, i + 77))
+  return v.fim()
+}
+
 test('a onda mostra o som no lugar certo, e silêncio fica em zero', () => {
   const taxa = 1000
   const amostras = Float32Array.from({ length: 10 * taxa }, (_, i) =>
     i >= 5 * taxa && i < 6 * taxa ? 0.5 * Math.sin(i) : 0.01 * Math.sin(i),
   )
-  const b = barras(volumes({ amostras, taxa }), 10, 10)
+  const b = barras(volumes(amostras, taxa), 10, 10)
   expect(b.indexOf(1)).toBe(5)
   expect(Math.max(...b.filter((_, i) => i !== 5))).toBeLessThan(0.05)
-  const mudo = barras(volumes({ amostras: new Float32Array(1000).fill(1e-5), taxa }), 1, 10)
+  const mudo = barras(volumes(new Float32Array(1000).fill(1e-5), taxa), 1, 10)
   expect(Math.max(...mudo)).toBe(0)
 })
 

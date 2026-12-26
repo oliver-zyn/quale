@@ -1,15 +1,20 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Achado } from '../../../src/busca/busca.ts'
-import type { AoProcurar, Busca } from '../../../src/busca/contrato.ts'
+import type { AoProcurar, Busca, Espectro } from '../../../src/busca/contrato.ts'
 import type { Cancelamento, Pedido, Resposta } from '../../../src/busca/mensagens.ts'
 import { criarBusca } from '../../../src/busca/navegador.ts'
+import { criarEspectro } from '../../../src/busca/espectro.ts'
 import { LUGARES, videoSintetico } from './sintetico.ts'
 
 const ler = (nome: string) => new Uint8Array(readFileSync(new URL(nome, import.meta.url))).buffer
 /** Espera pelo que tem de acontecer, por mais lenta que a máquina esteja. */
 const ate = (conferir: () => void) => vi.waitFor(conferir, { timeout: 15_000, interval: 1 })
-const audio = () => ({ amostras: videoSintetico(), taxa: 22_050 })
+const medido = (): Espectro => {
+  const e = criarEspectro(22_050)
+  e.por(videoSintetico())
+  return e.fim()
+}
 
 type Recebido = Pedido | Cancelamento
 
@@ -24,11 +29,15 @@ describe('a página', { timeout: 20_000 }, () => {
     constructor() {
       WorkerFalso.todos.push(this)
     }
-    postMessage(p: Recebido) {
+    postMessage(pedido: Recebido, transfer: Transferable[] = []) {
+      // Como no navegador: o que é transferido some de quem mandou.
+      const p = structuredClone(pedido, { transfer })
       this.recebidos.push(p)
-      if (p.servico === 'preparar' || p.servico === 'abrir') void this.pronto(p.id, undefined)
-      if (p.servico === 'ler')
-        void this.pronto(p.id, { espectro: { quadros: 0, db: new Int16Array() }, bipes: [BIPE] })
+      if (p.servico === 'preparar') void this.pronto(p.id, undefined)
+      if (p.servico === 'abrir') {
+        const bipes = WorkerFalso.todos.indexOf(this) % EQUIPE ? [] : [BIPE]
+        void this.pronto(p.id, { bipes, espectro: p.espectro })
+      }
     }
     terminate() {
       this.fechado = true
@@ -84,7 +93,7 @@ describe('a página', { timeout: 20_000 }, () => {
     WorkerFalso.todos.flatMap((w) => w.recebidos).filter((p) => p.servico === 'procurar').length
 
   /** Volta com a busca pedida a todos os Web Workers. */
-  const comecar = async (som = audio()) => {
+  const comecar = async (som: Espectro = { quadros: 0, db: new Int16Array() }) => {
     const antes = buscasPedidas()
     const controle = new AbortController()
     const avisos = { aoAndar: vi.fn(), aoAchar: vi.fn<AoProcurar['aoAchar']>() }
@@ -118,6 +127,28 @@ describe('a página', { timeout: 20_000 }, () => {
     await a!.andou('procurar', 0.7)
     expect(aoAndar).toHaveBeenCalledTimes(antes)
     for (const w of [a, c]) expect(w!.id('cancelar')).toBe(w!.id('procurar'))
+  })
+
+  test('depois de uma falha, um trecho marcado abre o vídeo outra vez', async () => {
+    const { som, resultado } = await comecar()
+    const b = WorkerFalso.todos[1]!
+    b.dizer({ tipo: 'erro', id: b.id('procurar')!, mensagem: 'faltou memória' })
+    await resultado
+    // Os outros foram cancelados e já soltaram o vídeo.
+    const aberto = b.id('abrir')
+    void busca.candidatos(som, { ini: 1, fim: 2 }, new AbortController().signal)
+    await ate(() => expect(b.id('candidatos')).toBeDefined())
+    expect(b.id('abrir')).not.toBe(aberto)
+  })
+
+  test('o espectro da página fica inteiro, para procurar de novo', async () => {
+    const som = { quadros: 1, db: new Int16Array([7]) }
+    await comecar(som)
+    expect([...som.db]).toEqual([7])
+    for (const w of WorkerFalso.todos) {
+      const aberto = w.recebidos.find((p) => p.servico === 'abrir')
+      expect(aberto?.servico === 'abrir' && aberto.espectro.quadros).toBe(1)
+    }
   })
 
   test('cancelar avisa todos os Web Workers', async () => {
@@ -192,7 +223,7 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
     // O catálogo do site, para a busca durar o bastante para ser interrompida.
     const catalogo = ler('../../../src/busca/catalogo.qcat')
     pedir({ servico: 'preparar', id: 1, catalogo, modulo, parte: 0, partes: 1 })
-    pedir({ servico: 'ler', id: 2, video: 1, audio: audio() })
+    pedir({ servico: 'abrir', id: 2, video: 1, espectro: medido() })
     await esperar(2)
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -200,13 +231,23 @@ describe('o Web Worker', { timeout: 20_000 }, () => {
   test('cancelada, a busca para no meio e deixa o lugar para a próxima', async () => {
     noMeio(3, () => {
       pedir({ servico: 'cancelar', id: 3 })
-      pedir({ servico: 'ler', id: 4, video: 2, audio: audio() })
+      pedir({ servico: 'abrir', id: 4, video: 2, espectro: medido() })
     })
     pedir({ servico: 'procurar', id: 3, video: 1 })
     await esperar(4)
     expect(fim(3)).toBeUndefined()
     const partes = andamentos(3).map((r) => (r.tipo === 'andamento' ? r.andamento.parte : 0))
     expect(Math.max(...partes)).toBeLessThan(1)
+  })
+
+  test('cancelar a busca solta o vídeo', async () => {
+    noMeio(3, () => pedir({ servico: 'cancelar', id: 3 }))
+    pedir({ servico: 'procurar', id: 3, video: 1 })
+    pedir({ servico: 'candidatos', id: 4, video: 1, trecho: { ini: 1, fim: 2 } })
+    await esperar(4)
+    pedir({ servico: 'candidatos', id: 5, video: 1, trecho: { ini: 1, fim: 2 } })
+    await esperar(5)
+    expect(fim(5)).toMatchObject({ tipo: 'erro', mensagem: 'Este vídeo não está aberto.' })
   })
 
   test('no meio da busca, os parecidos já comparados vêm antes do fim dela', async () => {

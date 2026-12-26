@@ -96,17 +96,33 @@ interface DoMolde {
   costume: Costume
 }
 
-/** Sem `costume`, o trecho tem de ser o vídeo inteiro, e ele é medido aqui. */
-function percorrer(c: Casador, m: Molde, de: number, ate: number, sabido?: Costume): DoMolde {
+const copiar = (x: Int16Array, para: Int16Array) => {
+  para.set(x)
+  return para.subarray(0, x.length)
+}
+
+/**
+ * Sem `costume`, o trecho tem de ser o vídeo inteiro, e ele é medido aqui. As curvas ficam no par de
+ * rascunhos `par`, 0 ou 1.
+ */
+function percorrer(
+  c: Casador,
+  par: 0 | 1,
+  m: Molde,
+  de: number,
+  ate: number,
+  sabido?: Costume,
+): DoMolde {
+  const { inteiros } = c.rascunho
   const porPonto = 1 / (m.db.length * VOTO)
   const ini = Math.max(0, de - P.alcance)
   const fim = Math.min(c.quadros, ate + P.alcance)
-  const votos = c.casar(m, ini, fim).slice(de - ini, ate - ini)
+  const votos = copiar(c.casar(m, ini, fim).subarray(de - ini, ate - ini), inteiros[2 * par]!)
   const { ouve, quantos } = c.silencio()
   const [quartil, mediana] = sabido
     ? [0, sabido.votos]
     : (quantis(votos, ouve, quantos, [0.25, 0.5]) as [number, number])
-  const x = c.destacar(de - ini, ate - de, fim - ini, mediana).slice()
+  const x = copiar(c.destacar(de - ini, ate - de, fim - ini, mediana), inteiros[2 * par + 1]!)
   const costume = sabido ?? medirCostume(c, x, quartil, mediana, porPonto)
   const escala = costume.escala / P.divisorPar
   return {
@@ -136,17 +152,35 @@ function medirCostume(
 
 /**
  * Soma a cada quadro de `a` o maior de `b` a `distancia` dele, com `folgaPar` quadros de tolerância.
- * O que cai fora do vídeo vale 0, que quer dizer "não sei".
+ * O que cai fora do vídeo vale 0, que quer dizer "não sei". Grava em `saida`.
  */
-function somarPar(a: Curva, b: Curva, distancia: number, quadros: number): Float32Array {
-  const r = new Float32Array(a.x.length)
+function somarPar(
+  a: Curva,
+  b: Curva,
+  distancia: number,
+  quadros: number,
+  saida: Float32Array,
+): Float32Array {
+  const r = saida.subarray(0, a.x.length)
+  let maior = -Infinity
+  /** Onde está o maior. Enquanto ele não sai da janela, só o que entra nela precisa ser olhado. */
+  let lugar = -1
   for (let i = 0; i < r.length; i++) {
     const de = a.de + i + distancia - P.folgaPar
     const ate = de + 2 * P.folgaPar
     const fora = de < 0 || ate >= quadros
-    let maior = -Infinity
-    for (let q = Math.max(0, de); q <= ate && q < quadros; q++)
-      if (b.x[q - b.de]! > maior) maior = b.x[q - b.de]!
+    if (fora || lugar < de) {
+      maior = -Infinity
+      lugar = -1
+      for (let q = Math.max(0, de); q <= ate && q < quadros; q++) {
+        if (b.x[q - b.de]! < maior) continue
+        maior = b.x[q - b.de]!
+        lugar = q
+      }
+    } else if (b.x[ate - b.de]! >= maior) {
+      maior = b.x[ate - b.de]!
+      lugar = ate
+    }
     let par = maior * b.escala + b.soma
     if (fora && par < 0) par = 0
     r[i] = a.x[i]! * a.escala + a.soma + par
@@ -154,25 +188,40 @@ function somarPar(a: Curva, b: Curva, distancia: number, quadros: number): Float
   return r
 }
 
+/** Os valores de `x` nos quadros que se ouvem, em `saida`. */
+function soOuvidos(x: Float32Array, ouve: Uint8Array, saida: Float32Array) {
+  let n = 0
+  for (let i = 0; i < x.length; i++) if (ouve[i]) saida[n++] = x[i]!
+  return saida.subarray(0, n)
+}
+
+/** As notas ficam num rascunho do casador: valem até a próxima chamada. */
 function avaliar(c: Casador, som: Impressao, de: number, ate: number, sabidos?: Costumes) {
   const { quadros } = c
   const { ouve, quantos } = c.silencio()
-  if (!quantos) return { notas: new Float32Array(ate - de), costumes: sabidos ?? MUDO }
+  const [paraNotas, paraVotos, solto] = c.rascunho.quebrados as [
+    Float32Array,
+    Float32Array,
+    Float32Array,
+  ]
+  if (!quantos) return { notas: paraNotas.subarray(0, ate - de).fill(0), costumes: sabidos ?? MUDO }
   const dentro = (q: number) => Math.min(quadros, Math.max(0, q))
   const inicioB = sabidos ? dentro(de + som.distancia - P.folgaPar) : 0
   const fimB = sabidos ? dentro(ate + som.distancia + P.folgaPar) : quadros
-  const a = percorrer(c, som.a, de, ate, sabidos?.a)
-  const b = percorrer(c, som.b, inicioB, fimB, sabidos?.b)
-  const notas = somarPar(a.destaque, b.destaque, som.distancia, quadros)
+  const a = percorrer(c, 0, som.a, de, ate, sabidos?.a)
+  const b = percorrer(c, 1, som.b, inicioB, fimB, sabidos?.b)
+  const notas = somarPar(a.destaque, b.destaque, som.distancia, quadros, paraNotas)
   let decil = sabidos?.decil ?? Infinity
   if (som.sustentado) {
     // Vogal comprida e nota longa casam também nos vizinhos, e o destaque as derruba. Quando os
     // votos passam muito do que o vídeo costuma dar, isso já basta.
-    const votos = somarPar(a.votos, b.votos, som.distancia, quadros)
-    if (!sabidos) decil = quantilSolto(votos.filter((_, i) => ouve[i]), 0.9)
+    const votos = somarPar(a.votos, b.votos, som.distancia, quadros, paraVotos)
+    if (!sabidos) decil = quantilSolto(soOuvidos(votos, ouve, solto), 0.9)
     const porVoto = P.notaDoSustentado / P.sobraDoSustentado
-    for (let i = 0; i < notas.length; i++)
-      notas[i] = Math.max(notas[i]!, (votos[i]! - decil) * porVoto)
+    for (let i = 0; i < notas.length; i++) {
+      const nota = (votos[i]! - decil) * porVoto
+      if (nota > notas[i]!) notas[i] = nota
+    }
   }
   for (let i = 0; i < notas.length; i++) if (!ouve[de + i]) notas[i] = 0
   return { notas, costumes: sabidos ?? { a: a.costume, b: b.costume, decil } }
@@ -191,7 +240,10 @@ export function acordoEm(c: Casador, som: Impressao, quadro: number): number {
   return de < ate ? (a + parte(som.b, de, ate)) / 2 : a
 }
 
-/** A nota do som em cada quadro do vídeo, em desvios do que os moldes dele costumam dar aqui. */
+/**
+ * A nota do som em cada quadro do vídeo, em desvios do que os moldes dele costumam dar aqui. Vale até
+ * a próxima chamada.
+ */
 export const notasDoVideo = (c: Casador, som: Impressao) => avaliar(c, som, 0, c.quadros)
 
 /** O mesmo que `notasDoVideo(...).notas.subarray(de, ate)`, só com a conta do trecho. */

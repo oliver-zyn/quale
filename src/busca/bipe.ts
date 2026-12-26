@@ -1,5 +1,5 @@
-import { type Casador, POR_DB } from './casador.ts'
-import { PARAMETROS as P, quadros } from './parametros.ts'
+import type { Espectro } from './contrato.ts'
+import { PARAMETROS as P, POR_DB, quadros } from './parametros.ts'
 
 export interface Bipe {
   /** Primeiro quadro e o seguinte ao último. */
@@ -20,7 +20,7 @@ const MINIMO = 0.15
  * O bipe de censura clássico: um tom puro e parado de 1.000 Hz. Tom puro casa consigo mesmo em
  * qualquer instante, então molde não serve; aqui basta o espectro.
  */
-export function acharBipes({ db, quadros: n }: Casador): Bipe[] {
+export function acharBipes({ db, quadros: n }: Espectro): Bipe[] {
   const r: Bipe[] = []
   const volume = (faixa: number, q: number) => db[faixa * n + q]! / POR_DB
   const vale = (q: number) => {

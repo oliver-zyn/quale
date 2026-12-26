@@ -2,15 +2,13 @@ import { Ajudante } from './ajudante.ts'
 import type { Achado } from './busca.ts'
 import { distintos, maisParecidos, naTela } from './busca.ts'
 import urlDoCatalogo from './catalogo.qcat?url'
-import type { Audio, Busca } from './contrato.ts'
+import type { Busca, Espectro } from './contrato.ts'
 import { ErroAoBaixar } from './contrato.ts'
 import type { Andamento } from './mensagens.ts'
 import urlDoWasm from './wasm/casar.wasm?url'
 
 /** Mais do que isto gasta memória e quase não encurta a espera. */
 const MAXIMO_DE_AJUDANTES = 4
-/** Que parte do andamento é ler o áudio. O resto é comparar com o catálogo. */
-const LEITURA = 0.1
 
 async function baixar(url: string) {
   const r = await fetch(url)
@@ -57,7 +55,7 @@ async function pedirATodos<T>(
 }
 
 interface VideoAberto {
-  audio: Audio
+  espectro: Espectro
   numero: number
   pronto: Promise<{ equipe: Ajudante[]; bipes: Achado[] }>
 }
@@ -86,32 +84,29 @@ export function criarBusca(): Busca {
     return esta
   }
 
-  const lerVideo = async (
-    audio: Audio,
-    video: number,
-    sinal: AbortSignal,
-    aoAndar?: (parte: number) => void,
-  ) => {
+  const abrirNaEquipe = async (espectro: Espectro, video: number, sinal: AbortSignal) => {
     const equipe = await chamarEquipe()
     sinal.throwIfAborted()
-    const [primeiro, ...outros] = equipe
-    const { espectro, bipes } = await primeiro!.pedir(
-      'ler',
-      { video, audio },
-      { sinal, aoAndar: ({ parte }) => aoAndar?.(parte) },
-    )
-    await Promise.all(outros.map((a) => a.pedir('abrir', { video, espectro }, { sinal })))
+    // Uma cópia só, que passa de um para o outro: a da página tem de ficar.
+    let emprestado = { ...espectro, db: espectro.db.slice() }
+    const bipes: Achado[] = []
+    for (const a of equipe) {
+      const pede = { video, espectro: emprestado }
+      const r = await a.pedir('abrir', pede, { sinal, transferir: [emprestado.db.buffer] })
+      emprestado = r.espectro
+      bipes.push(...r.bipes)
+    }
     return { equipe, bipes }
   }
 
-  const abrir = (audio: Audio, sinal: AbortSignal, aoAndar?: (parte: number) => void) => {
+  const abrir = (espectro: Espectro, sinal: AbortSignal) => {
     const este: VideoAberto = {
-      audio,
+      espectro,
       numero: ++numero,
-      pronto: lerVideo(audio, numero, sinal, aoAndar),
+      pronto: abrirNaEquipe(espectro, numero, sinal),
     }
     aberto = este
-    // Quem não abriu até o fim não serve para um trecho marcado depois, nem segura o áudio.
+    // Quem não abriu até o fim não serve para um trecho marcado depois.
     este.pronto.catch(() => esquecerVideo(este))
     return este
   }
@@ -120,9 +115,9 @@ export function criarBusca(): Busca {
   }
 
   return {
-    async procurar(audio, { sinal, aoAndar, aoAchar }) {
+    async procurar(espectro, { sinal, aoAndar, aoAchar }) {
       sinal.throwIfAborted()
-      const este = abrir(audio, sinal, (parte) => aoAndar(parte * LEITURA))
+      const este = abrir(espectro, sinal)
       try {
         const { equipe, bipes } = await este.pronto
         sinal.throwIfAborted()
@@ -136,8 +131,7 @@ export function criarBusca(): Busca {
             achados.push(...novos)
             mostrar()
           }
-          const media = partes.reduce((a, b) => a + b) / partes.length
-          aoAndar(LEITURA + (1 - LEITURA) * media)
+          aoAndar(partes.reduce((a, b) => a + b) / partes.length)
         }
         await pedirATodos(equipe, sinal, (a, sinal, i) =>
           a.pedir(
@@ -147,14 +141,16 @@ export function criarBusca(): Busca {
           ),
         )
       } catch (e) {
-        if (sinal.aborted) esquecerVideo(este)
+        // Quem parou no meio já soltou o vídeo.
+        esquecerVideo(este)
         throw e
       }
     },
 
-    async candidatos(audio, trecho, sinal, aoAchar) {
+    async candidatos(espectro, trecho, sinal, aoAchar) {
       sinal.throwIfAborted()
-      const este = aberto?.audio === audio ? aberto : abrir(audio, new AbortController().signal)
+      const este =
+        aberto?.espectro === espectro ? aberto : abrir(espectro, new AbortController().signal)
       const { equipe, bipes } = await este.pronto
       sinal.throwIfAborted()
       const noTrecho = bipes.filter((b) => b.comeco < trecho.fim && b.fim! > trecho.ini)

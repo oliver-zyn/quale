@@ -78,8 +78,9 @@
   --alt-trilha: 64px;
   --alt-candidato: 60px;
   --larg-video: 560px;
-  /* Os controles cabem numa linha só. Um vídeo mais estreito do que isto fica com sobra dos lados. */
-  --larg-video-minima: 340px;
+  /* Os controles cabem numa linha só, até com "29:58,6 / 30:00". Um vídeo mais estreito do que isto
+     fica com sobra dos lados. */
+  --larg-video-minima: 360px;
   --vao-video: 32px;
   /* O que fica embaixo do vídeo na janela. */
   --resto-do-video: 76px;

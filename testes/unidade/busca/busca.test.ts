@@ -13,12 +13,12 @@ import {
   repartir,
 } from '../../../src/busca/busca.ts'
 import type { Casador } from '../../../src/busca/casador.ts'
-import { criarCasador, POR_DB, VOTO } from '../../../src/busca/casador.ts'
+import { abrirCasador, criarCasador, VOTO } from '../../../src/busca/casador.ts'
 import type { Catalogo, Molde } from '../../../src/busca/catalogo.ts'
 import { cortar, lerCatalogo } from '../../../src/busca/catalogo.ts'
-import { calcularEspectro } from '../../../src/busca/espectro.ts'
+import { criarEspectro } from '../../../src/busca/espectro.ts'
 import { notasDoTrecho, notasDoVideo } from '../../../src/busca/nota.ts'
-import { PARAMETROS as P, segundos } from '../../../src/busca/parametros.ts'
+import { PARAMETROS as P, POR_DB, segundos } from '../../../src/busca/parametros.ts'
 import { somSeguro } from '../../../src/lista/sons.ts'
 import python from './referencia.json'
 import { LUGARES, ruido, videoSintetico } from './sintetico.ts'
@@ -33,8 +33,13 @@ function terminar<T, R>(g: Generator<T, R>, aoPasso?: (t: T) => void): R {
     aoPasso?.(p.value)
   }
 }
+const medir = (amostras: Float32Array, taxa: number = P.taxa, pedaco = amostras.length || 1) => {
+  const e = criarEspectro(taxa)
+  for (let i = 0; i < amostras.length; i += pedaco) e.por(amostras.subarray(i, i + pedaco))
+  return e.fim()
+}
 const espectro = (amostras: Float32Array, taxa: number = P.taxa) =>
-  terminar(calcularEspectro(modulo, { amostras, taxa }))
+  abrirCasador(modulo, medir(amostras, taxa))
 
 let catalogo: Catalogo
 let casador: Casador
@@ -76,6 +81,14 @@ describe('igual ao Python', () => {
     })
     expect(maior).toBeLessThan(0.05)
     expect(() => espectro(tom(48_000), 48_000)).toThrow('48000')
+  })
+
+  test('espectro igual com o áudio em pedaços de qualquer tamanho', () => {
+    const x = videoSintetico().slice(0, 13 * P.taxa + 77)
+    const inteiro = medir(x)
+    expect(inteiro.quadros).toBe(1 + Math.floor(x.length / P.salto))
+    for (const pedaco of [100, 960, 1024, 50_000])
+      expect(medir(x, P.taxa, pedaco), `${pedaco}`).toEqual(inteiro)
   })
 
   test('votos de cada molde, a menos de 2% dos pontos', () => {
@@ -201,7 +214,8 @@ describe('trecho', () => {
     for (const som of catalogo.sons)
       for (const distancia of [som.distancia, 300, -300, 2 * n]) {
         const s = { ...som, distancia }
-        const { notas, costumes } = notasDoVideo(casador, s)
+        const { notas: noRascunho, costumes } = notasDoVideo(casador, s)
+        const notas = noRascunho.slice()
         for (const [de, ate] of [
           [0, 90],
           [400, 401],

@@ -1,8 +1,7 @@
 import type { Molde } from './catalogo.ts'
-import { PARAMETROS as P } from './parametros.ts'
+import type { Espectro } from './contrato.ts'
+import { PARAMETROS as P, POR_DB } from './parametros.ts'
 
-/** O volume é guardado em inteiros de 1/64 dB. */
-export const POR_DB = 64
 /** Quanto vale um ponto que concorda. Inteiro, para o desconto de 0,3 também ser. */
 export const VOTO = 20
 /** Pontos por molde: os votos são contados em um byte. */
@@ -69,6 +68,10 @@ export function criarCasador(modulo: WebAssembly.Module, quadros: number) {
 
   const vDb = new Int16Array(memory.buffer, db, P.faixas * quadros)
   let silencio: ReturnType<typeof acharSilencio> | undefined
+  // Um som pede uns 3 MB de rascunho num vídeo de 30 min. Criar tudo de novo a cada som encheria a
+  // memória antes de o navegador limpar.
+  const inteiros = Array.from({ length: 4 }, () => new Int16Array(quadros))
+  const quebrados = Array.from({ length: 3 }, () => new Float32Array(quadros))
 
   return {
     quadros,
@@ -76,6 +79,9 @@ export function criarCasador(modulo: WebAssembly.Module, quadros: number) {
     db: vDb,
     /** Só depois de `db` pronto. */
     silencio: () => (silencio ??= acharSilencio(vDb, quadros)),
+
+    /** Vetores para reaproveitar de som em som. */
+    rascunho: { inteiros, quebrados },
 
     /**
      * Para cada quadro de `de` a `ate`, quantos pontos do molde concordam, em `VOTO`s. Cada um dos
@@ -135,3 +141,10 @@ function acharSilencio(db: Int16Array, quadros: number) {
 }
 
 export type Casador = ReturnType<typeof criarCasador>
+
+/** Um casador já com o espectro do vídeo. */
+export function abrirCasador(modulo: WebAssembly.Module, { quadros, db }: Espectro): Casador {
+  const casador = criarCasador(modulo, quadros)
+  casador.db.set(db)
+  return casador
+}

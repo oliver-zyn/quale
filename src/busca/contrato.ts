@@ -1,8 +1,9 @@
-/** O áudio do vídeo inteiro, em um canal. */
-export interface Audio {
-  amostras: Float32Array
-  /** Amostras por segundo. */
-  taxa: number
+/** O volume do vídeo inteiro por frequência e instante: tudo o que a busca precisa do áudio. */
+export interface Espectro {
+  /** Um a cada 11,6 ms. */
+  quadros: number
+  /** `db[faixa * quadros + quadro]`, em 1/64 dB. */
+  db: Int16Array<ArrayBuffer>
 }
 
 /** Pedaço do vídeo, em segundos. */
@@ -47,17 +48,17 @@ export const MESMO_COMECO = 0.3
 export class ErroAoBaixar extends Error {}
 
 /**
- * Tudo o que a tela sabe da busca. Ela não altera nem transfere `audio.amostras`, e reconhece um
- * vídeo já aberto pelo mesmo objeto `audio`.
+ * Tudo o que a tela sabe da busca. Ela não altera nem transfere `espectro.db`, e reconhece um vídeo
+ * já aberto pelo mesmo objeto `espectro`.
  */
 export interface Busca {
-  procurar(audio: Audio, opcoes: AoProcurar): Promise<void>
+  procurar(espectro: Espectro, opcoes: AoProcurar): Promise<void>
   /**
    * Os sons mais parecidos com o trecho, do mais para o menos parecido. Pedidos durante a busca,
    * `aoAchar` recebe uma vez os que saem dos sons já comparados, e a promessa espera os outros.
    */
   candidatos(
-    audio: Audio,
+    espectro: Espectro,
     trecho: Trecho,
     sinal: AbortSignal,
     aoAchar?: (sons: SomDoCatalogo[]) => void,

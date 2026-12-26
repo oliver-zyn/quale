@@ -164,7 +164,7 @@ export function App({ busca, guarda }: Props) {
           />
         )}
         {rota === 'creditos' && <Creditos aoVoltar={irAoInicio} />}
-        {rota === 'video' && abrindo && <Abrindo arquivo={abrindo} aoCancelar={sessao.cancelar} />}
+        {rota === 'video' && abrindo && <Abrindo {...abrindo} aoCancelar={sessao.cancelar} />}
         {rota === 'video' && !abrindo && aberto && (
           <TelaDoVideo video={aberto} sessao={sessao} salvos={salvos} />
         )}

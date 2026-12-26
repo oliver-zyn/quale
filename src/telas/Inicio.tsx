@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { SONS_DA_ABERTURA } from '../abertura/sons.ts'
 import { Toque } from '../abertura/toque.ts'
 import { FRASE_SEM_BUSCA } from '../busca/ligada.ts'
-import { ACEITOS, LIMITE_MB, LIMITE_MINUTOS, type MotivoDaRecusa } from '../midia/video.ts'
+import { LIMITE_INTEIRO_MB, LIMITE_INTEIRO_MINUTOS } from '../midia/leitura.ts'
+import type { MotivoDaRecusa } from '../midia/recusa.ts'
+import { ACEITOS, LIMITE_GB, LIMITE_MINUTOS } from '../midia/video.ts'
 import { Bloco, Escala, setasNaMesa } from '../pecas/Bloco.tsx'
 import { DESCRICAO } from '../site.ts'
 import { avisar, dizer } from '../util/avisos.ts'
@@ -28,11 +30,19 @@ const RECUSAS: Record<MotivoDaRecusa, (arquivo: string) => [titulo: string, text
   ],
   tamanho: (a) => [
     'Este vídeo é grande demais',
-    `${a} passa de ${LIMITE_MB} MB. Exporte um arquivo menor ou só a parte que interessa.`,
+    `${a} passa de ${LIMITE_GB} GB. Exporte um arquivo menor ou só a parte que interessa.`,
   ],
   duracao: (a) => [
     'Este vídeo é longo demais',
     `${a} passa de ${LIMITE_MINUTOS} minutos. Exporte só a parte que interessa.`,
+  ],
+  'so-curto': (a) => [
+    'Este vídeo passa do limite deste navegador',
+    `Aqui o limite é de ${LIMITE_INTEIRO_MINUTOS} minutos e ${LIMITE_INTEIRO_MB} MB, e ${a} passa disso. Tente no Chrome do computador, exporte de novo em MP4 ou só a parte que interessa.`,
+  ],
+  leitura: (a) => [
+    'A leitura do áudio parou',
+    `Não deu para ler o som de ${a}. Confira a internet, recarregue a página e tente de novo.`,
   ],
 }
 

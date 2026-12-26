@@ -1,6 +1,5 @@
-import { type Casador, criarCasador, POR_DB } from './casador.ts'
-import type { Audio } from './contrato.ts'
-import { PARAMETROS as P } from './parametros.ts'
+import type { Espectro } from './contrato.ts'
+import { PARAMETROS as P, POR_DB } from './parametros.ts'
 
 const melDeHz = (f: number) =>
   f < 1000 ? f / (200 / 3) : 15 + (Math.log(f / 1000) * 27) / Math.log(6.4)
@@ -66,57 +65,62 @@ function criarFft(n: number) {
   return { inverso, transformar }
 }
 
-/** Quadros calculados entre uma pausa e outra. Par, porque a FFT leva dois quadros reais por vez. */
+/** Quadros guardados em cada bloco. Par, porque a FFT leva dois quadros reais por vez. */
 const LOTE = 1024
 
 /**
- * O volume em dB por faixa e quadro. O áudio pode vir a 22.050, 44.100 ou 88.200 Hz: a janela cresce
- * junto, e o espectro até 11 kHz é o mesmo, sem converter. Gera a parte pronta, de 0 a 1.
+ * O volume em dB por faixa e quadro, de um áudio que chega aos pedaços: só a última janela fica na
+ * memória. O áudio pode vir a 22.050, 44.100 ou 88.200 Hz: a janela cresce junto, e o espectro até
+ * 11 kHz é o mesmo, sem converter.
  */
-export function* calcularEspectro(
-  modulo: WebAssembly.Module,
-  { amostras: x, taxa }: Audio,
-): Generator<number, Casador> {
+export function criarEspectro(taxa: number) {
   const multiplo = taxa / P.taxa
   if (![1, 2, 4].includes(multiplo)) throw new Error(`A busca não lê áudio a ${taxa} Hz.`)
   const n = P.janela * multiplo
   const salto = P.salto * multiplo
   /** Só até aqui os filtros olham; o resto do espectro não precisa ser calculado. */
   const uteis = P.janela / 2
-  const quadros = 1 + Math.floor(x.length / salto)
-  const casador = criarCasador(modulo, quadros)
-  const { db } = casador
   const filtros = filtrosMel()
   const { inverso, transformar } = criarFft(n)
-  const hann = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n))
-  /** Dois quadros seguidos, com silêncio antes do começo e depois do fim do áudio. */
-  const trecho = new Float32Array(n + salto)
+  const hann = Float64Array.from(
+    { length: n },
+    (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n),
+  )
   const re = new Float64Array(n)
   const im = new Float64Array(n)
   const energiaA = new Float64Array(uteis + 1)
   const energiaB = new Float64Array(uteis + 1)
-
   /** O 4 desfaz a soma de dois quadros numa FFT só; o múltiplo, as amostras a mais por janela. */
   const escala = 1 / (4 * multiplo * multiplo)
 
-  const guardar = (energia: Float64Array, quadro: number) => {
+  /** Dois quadros seguidos. */
+  const largura = n + salto
+  const pendentes = new Float32Array(32 * largura)
+  // O primeiro quadro é centrado no começo do áudio: antes dele, silêncio.
+  let cheio = n / 2
+  let recebidas = 0
+  let feitos = 0
+  /** Em cada bloco, um quadro inteiro depois do outro. */
+  const blocos: Int16Array[] = []
+
+  const guardar = (energia: Float64Array) => {
+    if (feitos % LOTE === 0) blocos.push(new Int16Array(LOTE * P.faixas))
+    const bloco = blocos.at(-1)!
+    const lugar = (feitos++ % LOTE) * P.faixas
     for (let f = 0; f < P.faixas; f++) {
       const { de, pesos } = filtros[f]!
       let soma = 0
       for (let k = 0; k < pesos.length; k++) soma += pesos[k]! * energia[de + k]!
-      db[f * quadros + quadro] = Math.round(10 * POR_DB * Math.log10(soma + P.energiaMinima))
+      bloco[lugar + f] = Math.round(10 * POR_DB * Math.log10(soma + P.energiaMinima))
     }
   }
 
-  for (let q = 0; q < quadros; q += 2) {
-    const de = q * salto - n / 2
-    trecho.fill(0)
-    trecho.set(x.subarray(Math.max(0, de), Math.max(0, de + trecho.length)), Math.max(0, -de))
+  const doisQuadros = (de: number) => {
     for (let i = 0; i < n; i++) {
       const j = inverso[i]!
       const h = hann[i]!
-      re[j] = trecho[i]! * h
-      im[j] = trecho[i + salto]! * h
+      re[j] = pendentes[de + i]! * h
+      im[j] = pendentes[de + i + salto]! * h
     }
     transformar(re, im)
     for (let k = 0; k <= uteis; k++) {
@@ -128,9 +132,43 @@ export function* calcularEspectro(
       energiaA[k] = (sr * sr + si * si) * escala
       energiaB[k] = (dr * dr + di * di) * escala
     }
-    guardar(energiaA, q)
-    if (q + 1 < quadros) guardar(energiaB, q + 1)
-    if ((q + 2) % LOTE === 0) yield (q + 2) / quadros
+    guardar(energiaA)
+    guardar(energiaB)
   }
-  return casador
+
+  const calcular = () => {
+    let de = 0
+    for (; cheio - de >= largura; de += 2 * salto) doisQuadros(de)
+    pendentes.copyWithin(0, de, cheio)
+    cheio -= de
+  }
+
+  return {
+    por(amostras: Float32Array) {
+      recebidas += amostras.length
+      for (let i = 0; i < amostras.length;) {
+        const pedaco = amostras.subarray(i, i + pendentes.length - cheio)
+        pendentes.set(pedaco, cheio)
+        cheio += pedaco.length
+        i += pedaco.length
+        calcular()
+      }
+    },
+    /** O áudio acabou. Não aceita mais nada depois disto. */
+    fim(): Espectro {
+      const quadros = 1 + Math.floor(recebidas / salto)
+      while (feitos < quadros) {
+        pendentes.fill(0, cheio, largura)
+        cheio = largura
+        calcular()
+      }
+      const db = new Int16Array(P.faixas * quadros)
+      for (let q = 0; q < quadros; q++) {
+        const bloco = blocos[Math.floor(q / LOTE)]!
+        const lugar = (q % LOTE) * P.faixas
+        for (let f = 0; f < P.faixas; f++) db[f * quadros + q] = bloco[lugar + f]!
+      }
+      return { quadros, db }
+    },
+  }
 }

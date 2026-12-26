@@ -1,9 +1,8 @@
 import { acharBipes } from './bipe.ts'
 import type { Achado } from './busca.ts'
 import { BuscaNoVideo, nomearBipes, repartir } from './busca.ts'
-import { type Casador, criarCasador } from './casador.ts'
+import { abrirCasador } from './casador.ts'
 import { type Catalogo, lerCatalogo } from './catalogo.ts'
-import { calcularEspectro } from './espectro.ts'
 import type { Andamento, Cancelamento, Pedido, Resposta, Servicos } from './mensagens.ts'
 import { pausa } from './pausa.ts'
 
@@ -49,11 +48,6 @@ function avisador(id: number) {
   }
 }
 
-function abrir(video: number, casador: Casador) {
-  const { catalogo, parte, partes } = preparado
-  aberto = { video, busca: new BuscaNoVideo(casador, repartir(catalogo.sons, parte, partes)) }
-}
-
 function buscaDo(video: number) {
   if (aberto?.video !== video) throw new Error('Este vídeo não está aberto.')
   return aberto.busca
@@ -68,24 +62,14 @@ async function atender(p: Pedido): Promise<Servicos[Pedido['servico']]['responde
       preparado = { catalogo: await lerCatalogo(p.catalogo), modulo, parte, partes }
       return
     }
-    case 'ler': {
+    case 'abrir': {
       // Solta o vídeo de antes já, para os dois não ficarem na memória ao mesmo tempo.
       aberto = undefined
-      const avisar = avisador(p.id)
-      const casador = await levar(p.id, calcularEspectro(preparado.modulo, p.audio), (parte) =>
-        avisar({ parte, achados: [] }),
-      )
-      abrir(p.video, casador)
-      return {
-        espectro: { quadros: casador.quadros, db: casador.db.slice() },
-        bipes: nomearBipes(acharBipes(casador), preparado.catalogo),
-      }
-    }
-    case 'abrir': {
-      aberto = undefined
-      const casador = criarCasador(preparado.modulo, p.espectro.quadros)
-      casador.db.set(p.espectro.db)
-      return abrir(p.video, casador)
+      const { catalogo, modulo, parte, partes } = preparado
+      const { video, espectro } = p
+      const sons = repartir(catalogo.sons, parte, partes)
+      aberto = { video, busca: new BuscaNoVideo(abrirCasador(modulo, espectro), sons) }
+      return { bipes: parte ? [] : nomearBipes(acharBipes(espectro), catalogo), espectro }
     }
     case 'procurar':
       return levar(p.id, buscaDo(p.video).procurar(), avisador(p.id))
@@ -111,12 +95,17 @@ escopo.onmessage = ({ data: p }) => {
   }
   const responder = async () => {
     try {
-      escopo.postMessage({ tipo: 'pronto', id: p.id, resultado: await atender(p) })
+      const resultado = await atender(p)
+      const devolver = p.servico === 'abrir' ? [p.espectro.db.buffer] : []
+      escopo.postMessage({ tipo: 'pronto', id: p.id, resultado }, devolver)
     } catch (e) {
       // De um pedido cancelado ninguém espera resposta.
       if (!(e instanceof Cancelado)) {
         const mensagem = e instanceof Error ? e.message : String(e)
         escopo.postMessage({ tipo: 'erro', id: p.id, mensagem })
+      } else if (p.servico === 'procurar' && aberto?.video === p.video) {
+        // A página já esqueceu este vídeo, e o de 30 min ocupa uns 25 MB aqui.
+        aberto = undefined
       }
     }
     cancelados.delete(p.id)

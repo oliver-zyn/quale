@@ -24,7 +24,7 @@ npm run wasm       # recompila src/busca/wasm/casar.as.ts (só depois de mexer n
 
 O catálogo, `src/busca/catalogo.qcat`, tem de cada som o nome, a página e uma impressão digital: 440 pontos do espectro, que não dão para ouvir nem para refazer o som. Ele e a busca só são baixados quando alguém abre um vídeo.
 
-A página lê o áudio do vídeo e o entrega a até quatro Web Workers, cada um com uma parte do catálogo. Eles contam, em cada instante, quantos pontos do som concordam com o vídeo; a nota é o quanto isso se destaca do resto do próprio vídeo. Os cortes de "certo" e de "talvez" e todos os outros números estão em `src/busca/parametros.ts`. A conta pesada é o `casar.as.ts`, em WebAssembly.
+Um Web Worker lê o áudio do vídeo aos poucos e guarda só o volume por frequência e instante, uns 11 MB a cada 15 minutos. A página entrega essa medida a até quatro outros, cada um com uma parte do catálogo. Eles contam, em cada instante, quantos pontos do som concordam com o vídeo; a nota é o quanto isso se destaca do resto do próprio vídeo. Os cortes de "certo" e de "talvez" e todos os outros números estão em `src/busca/parametros.ts`. A conta pesada é o `casar.as.ts`, em WebAssembly.
 
 Trocar o catálogo é trocar o arquivo, desde que ele seja feito com os mesmos parâmetros. O site recusa abrir a busca se não forem. O formato está em `src/busca/catalogo.ts`.
 
@@ -68,7 +68,7 @@ docker run --rm -p 3310:8080 -e SERVER_PORT=8080 --memory 64m --cpus 0.5 quale
 
 ## Limites
 
-- Vídeos de até 500 MB e 5 minutos, em MP4, MOV ou WebM.
+- Vídeos de até 2 GB e 30 minutos, em MP4, MOV ou WebM. No navegador que não tem `AudioDecoder`, ou que não lê aos poucos o tipo de áudio do arquivo, 500 MB e 5 minutos.
 - O site pronto traz uma política de segurança que proíbe qualquer pedido para fora. Ela fica em `vite.config.ts` e, para os Web Workers, no cabeçalho de `sws.toml`.
 
-A letra é a Gabarito, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O índice dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); o único áudio deles aqui são as dez gravações da abertura. O site pronto leva essas licenças e os créditos em `licencas.txt`.
+A letra é a Gabarito, sob a SIL Open Font License 1.1 (`src/fontes/OFL.txt`). O arquivo dos vídeos é lido pela [Mediabunny](https://mediabunny.dev), sob a MPL 2.0. Os nomes e as páginas dos sons são do [MyInstants](https://www.myinstants.com) e do [SoundBible](https://soundbible.com); o único áudio deles aqui são as dez gravações da abertura. O site pronto leva essas licenças e os créditos em `licencas.txt`.

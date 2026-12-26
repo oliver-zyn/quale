@@ -105,6 +105,19 @@ export const DEZ_SONS: Caso = {
   ],
 }
 
+/** 60 sons em meia hora, com nomes de todo tamanho. */
+export const MEIA_HORA: Caso = {
+  video: 'meia-hora.mp4',
+  duracao: 1799,
+  sons: Array.from({ length: 60 }, (_, i) => ({
+    t: 5 + i * 30.4,
+    dur: 0.8,
+    som: [cano, boom, grilo, vento, palmas][i % 5]!,
+    ...(i % 3 === 1 && { talvez: true }),
+  })),
+  parecidos: [],
+}
+
 /** 25 sons em 60 segundos, vários quase juntos. */
 export const UM_MINUTO: Caso = {
   video: 'um-minuto.mp4',

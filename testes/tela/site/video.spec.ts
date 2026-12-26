@@ -3,13 +3,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from '../../../src/abertura/sons.ts'
-import { DEZ_SONS } from '../../apoio/casos.ts'
+import { DEZ_SONS, MEIA_HORA } from '../../apoio/casos.ts'
 import {
   abrirVideo,
   arrastar,
   conferirLarguras,
+  LARGURAS,
+  leitor,
   lerOnda,
+  mudarTamanho,
   posicao,
+  semLerAosPoucos,
   SONS,
   trocarBusca,
   video,
@@ -61,15 +65,98 @@ for (const arquivo of [
   'som-atrasado.webm',
   'mkv-com-outro-nome.mp4',
   'canal-direito.mp4',
+  'estereo-48.mov',
 ])
-  test(`${arquivo}: a onda mostra o apito aos 4 s, onde o vídeo toca`, async ({ page }) => {
+  for (const aosPoucos of [true, false])
+    test(`${arquivo}: a onda mostra o apito aos 4 s, onde o vídeo toca, lido ${aosPoucos ? 'aos poucos' : 'de uma vez'}`, async ({
+      page,
+    }) => {
+      if (!aosPoucos) await semLerAosPoucos(page)
+      await page.goto('/')
+      await abrirVideo(page, video(arquivo))
+      await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+      const onda = await lerOnda(page.locator('.onda'))
+      const comeco = (onda.findIndex((v) => v > 0.5) / onda.length) * 6
+      expect(Math.abs(comeco - 4)).toBeLessThan(0.12)
+    })
+
+for (const arquivo of ['buraco.webm', 'buraco.mp4'])
+  test(`${arquivo}: um buraco no meio do áudio não adianta o que vem depois`, async ({ page }) => {
     await page.goto('/')
     await abrirVideo(page, video(arquivo))
     await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
     const onda = await lerOnda(page.locator('.onda'))
-    const comeco = (onda.findIndex((v) => v > 0.5) / onda.length) * 6
-    expect(Math.abs(comeco - 4)).toBeLessThan(0.12)
+    const altos = onda.flatMap((v, i) => (v > 0.5 ? [(i / onda.length) * 6] : []))
+    expect(Math.abs(altos[0]! - 2)).toBeLessThan(0.12)
+    expect(Math.abs(altos.find((t) => t > 3)! - 4)).toBeLessThan(0.12)
   })
+
+test('meia hora de vídeo: a leitura anda, cancelar para de verdade, e outro abre no lugar', async ({
+  page,
+}) => {
+  test.slow()
+  await page.goto('/')
+  const lendo = page.getByRole('progressbar', { name: 'Lendo o áudio' })
+  const parte = () => lendo.getAttribute('aria-valuenow').then(Number)
+  await abrirVideo(page, video(MEIA_HORA.video))
+  await expect.poll(parte).toBeGreaterThan(1)
+  await conferirLarguras(page)
+  const primeiro = leitor(page)!
+  const parou = new Promise((r) => primeiro.on('close', r))
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await parou
+  await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
+
+  // Trocar no meio também para a leitura do primeiro.
+  await abrirVideo(page, video(MEIA_HORA.video))
+  await expect.poll(parte).toBeGreaterThan(1)
+  const segundo = leitor(page)!
+  const trocou = new Promise((r) => segundo.on('close', r))
+  await soltar(page, 'com-som.webm')
+  await trocou
+  await expect(page.getByRole('heading', { name: 'com-som.webm' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+})
+
+test('60 sons em meia hora cabem na tela, e o vídeo vai até o fim', async ({ page }) => {
+  test.slow()
+  await trocarBusca(page, MEIA_HORA)
+  await page.goto('/')
+  await abrirVideo(page, video(MEIA_HORA.video))
+  await expect(page.locator(SONS)).toHaveCount(60, { timeout: 40_000 })
+  await expect(page.getByRole('button', tocar)).toBeVisible()
+  // O apito está aos 29 min.
+  const onda = await lerOnda(page.locator('.onda'))
+  expect(Math.abs(onda.findIndex((v) => v > 0.5) / onda.length - 1740 / 1800)).toBeLessThan(0.01)
+  await page.locator(SONS).last().click()
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await expect(page.locator('.bloco.atual .instante')).toHaveText('29:58,6')
+  await conferirLarguras(page)
+  for (const tamanho of LARGURAS) {
+    await mudarTamanho(page, tamanho)
+    const fimDoRelogio = await page.locator('.relogio').evaluate((el) => {
+      const texto = document.createRange()
+      texto.selectNodeContents(el)
+      return texto.getBoundingClientRect().right
+    })
+    const mudo = (await page.locator('.mudo').boundingBox())!
+    expect(fimDoRelogio, `${tamanho.width} px`).toBeLessThanOrEqual(mudo.x)
+  }
+
+  // De pé, o vídeo é o mais estreito que há, e o relógio é o mais comprido.
+  await page.locator('.folha').evaluate((el) => el.style.setProperty('--proporcao', '0.5625'))
+  for (const tamanho of [...LARGURAS, { width: 1200, height: 745 }, { width: 1100, height: 760 }]) {
+    await mudarTamanho(page, tamanho)
+    const nome = `de pé, ${tamanho.width} × ${tamanho.height}`
+    const mudo = (await page.locator('.mudo').boundingBox())!
+    const tocador = (await page.getByRole('button', tocar).boundingBox())!
+    expect(mudo.y, nome).toBeCloseTo(tocador.y, 0)
+    if (tamanho.width <= 760) continue
+    const fundo = (seletor: string) =>
+      page.locator(seletor).evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(await fundo('.controles'), nome).toBeLessThanOrEqual(await fundo('.folha'))
+  }
+})
 
 test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) => {
   await page.goto('/')
@@ -84,9 +171,10 @@ test('andar pela onda enquanto o trecho toca sai do trecho', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
 })
 
-test('um vídeo cancelado não toma o lugar do novo, e só um é lido de cada vez', async ({
+test('lido de uma vez, um vídeo cancelado não toma o lugar do novo, e só um passa pela memória', async ({
   page,
 }) => {
+  await semLerAosPoucos(page)
   await page.addInitScript(() => {
     const ler = OfflineAudioContext.prototype.decodeAudioData
     const w = window as unknown as { leituras: number; juntas: number }
@@ -229,7 +317,7 @@ const RECUSAS: [string, string | { name: string; mimeType: string; buffer: Buffe
     video('audio-desconhecido.mov'),
     'Não dá para ler o som deste vídeo',
   ],
-  ['mais de 5 minutos', video('longo.webm'), 'Este vídeo é longo demais'],
+  ['mais de 30 minutos', video('mais-de-meia-hora.mp4'), 'Este vídeo é longo demais'],
   [
     'formato não aceito',
     { name: 'corte.avi', mimeType: 'video/avi', buffer: Buffer.from('x') },
@@ -251,16 +339,38 @@ for (const [caso, arquivo, titulo] of RECUSAS)
     await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
   })
 
-test('recusa arquivo com mais de 500 MB sem ler', async ({ page }) => {
+test('sem ler aos poucos, o limite é de 5 minutos, e a recusa diz isso', async ({ page }) => {
+  await semLerAosPoucos(page)
+  await page.goto('/')
+  await abrirVideo(page, video('longo.webm'))
+  const recusa = page.getByRole('alert')
+  await expect(recusa).toContainText('Este vídeo passa do limite deste navegador')
+  await expect(recusa).toContainText('5 minutos e 500 MB')
+  await conferirLarguras(page)
+})
+
+test('se a parte que lê o áudio não baixa, a recusa explica, e dá para tentar de novo', async ({
+  page,
+}) => {
+  let falhas = 0
+  await page.route(/\/leitor-/, (rota) => (falhas++ ? rota.continue() : rota.abort()))
+  await page.goto('/')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('alert')).toContainText('A leitura do áudio parou')
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
+})
+
+test('recusa arquivo com mais de 2 GB sem ler', async ({ page }) => {
   const pasta = mkdtempSync(join(tmpdir(), 'video-grande-'))
   try {
     const arquivo = join(pasta, 'enorme.mp4')
     writeFileSync(arquivo, '')
-    truncateSync(arquivo, 500 * 1024 * 1024 + 1)
+    truncateSync(arquivo, 2 * 1024 ** 3 + 1)
     await page.goto('/')
-    await expect(page.locator('main')).not.toContainText('500 MB')
+    await expect(page.locator('main')).not.toContainText('2 GB')
     await abrirVideo(page, arquivo)
-    await expect(page.getByRole('alert')).toContainText('enorme.mp4 passa de 500 MB')
+    await expect(page.getByRole('alert')).toContainText('enorme.mp4 passa de 2 GB')
   } finally {
     rmSync(pasta, { recursive: true })
   }
@@ -328,6 +438,7 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   expect([...new Set(nomes)].toSorted()).toEqual([
     expect.stringMatching(/^casar-[\w-]+\.wasm$/),
     expect.stringMatching(/^catalogo-[\w-]+\.qcat$/),
+    expect.stringMatching(/^leitor-[\w-]+\.js$/),
     expect.stringMatching(/^tons-[\w-]+\.bin$/),
     expect.stringMatching(/^trabalhador-[\w-]+\.js$/),
   ])
