@@ -609,7 +609,8 @@
     --larg-video-pequeno: 43vw;
     --alt-palco: calc(var(--larg-video-pequeno) / var(--proporcao));
     grid-template-rows:
-      auto calc(var(--alt-lista-deitado) - var(--alt-palco)) auto var(--alt-do-vao)
+      auto minmax(max-content, calc(var(--alt-lista-deitado) - var(--alt-palco))) auto
+      var(--alt-do-vao)
       minmax(min-content, 1fr);
     grid-template-areas: 'palco indice' 'controles indice' 'faixa faixa' '. .' 'lupa lupa';
   }
@@ -624,12 +625,17 @@
   .deitado:not(.marcando) .andamento {
     font-size: var(--texto);
   }
+  /* A altura é a do vídeo com os controles: a lista não a aumenta, e rola. */
   .deitado:not(.marcando) .indice {
-    height: var(--alt-lista-deitado);
+    contain: size;
   }
 
   .deitado.sem-sons:not(.procurando, .marcando) {
     --larg-video-pequeno: 66vw;
+  }
+  .deitado.sem-sons:not(.procurando, .marcando) .controles {
+    flex-wrap: nowrap;
+    padding: var(--traco-forte) var(--margem);
   }
   .folha.marcando {
     --larg-video-pequeno: var(--larg-video-marcando);
