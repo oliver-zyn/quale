@@ -20,6 +20,9 @@ export type SomNaTela =
 
 export type SomComNome = Extract<SomNaTela, { nome: string }>
 
+export const nomeNaTela = (som: SomNaTela) =>
+  som.estado === 'semnome' ? 'Sem nome, pedido copiado' : som.nome
+
 let ultimo = 0
 export const novoId = () => `s${++ultimo}`
 
@@ -83,10 +86,70 @@ export const somDaVez = (sons: SomNaTela[], escolhido: string | null, t: number)
   sons.findLast((s) => s.instante <= t + 0.001) ??
   sons[0]
 
+/** Segundos em volta do som em que a lupa ainda fala dele. */
+const ANTES = 0.1
+const DEPOIS = 1
+/** O som está soando no instante `t`, ou acabou há pouco. Longe dele, a lupa mostra só a onda. */
+export function soando(som: SomNaTela, t: number) {
+  const { ini, fim } = pedacoDoSom(som)
+  return t >= ini - ANTES && t <= Math.max(fim, ini + MINIMO_PARA_OUVIR) + DEPOIS
+}
+
+/** A partir de quantas vezes um som ocupa uma linha só da lista. */
+export const JUNTA = 3
+/** Todas as vezes do mesmo som, contando esta. */
+export const vezesDe = (sons: SomNaTela[], som: SomNaTela): SomNaTela[] =>
+  som.estado === 'semnome'
+    ? [som]
+    : sons.filter((s) => s.estado !== 'semnome' && s.pagina === som.pagina)
+
+/** As linhas da lista. O som repetido fica todo na linha da primeira vez dele. */
+export function emLinhas(sons: SomNaTela[]): SomNaTela[][] {
+  const vezes = new Map<string, SomNaTela[]>()
+  for (const s of sons)
+    if (s.estado !== 'semnome') vezes.set(s.pagina, [...(vezes.get(s.pagina) ?? []), s])
+  return sons.flatMap((s) => {
+    const todas = s.estado === 'semnome' ? [s] : vezes.get(s.pagina)!
+    if (todas.length < JUNTA) return [[s]]
+    return todas[0] === s ? [todas] : []
+  })
+}
+
 /** Quem fica escolhido quando o som `id` sai da lista. */
 export function vizinho(sons: SomNaTela[], id: string): string | null {
   const i = sons.findIndex((s) => s.id === id)
   return (sons[i + 1] ?? sons[i - 1])?.id ?? null
+}
+
+/** De perto, a onda mostra o som e um pouco do que há em volta. */
+export function janelaDoSom(som: SomNaTela, duracao: number): Trecho {
+  const { ini, fim } = pedacoDoSom(som)
+  const dura = fim - ini
+  const largura = Math.min(duracao, Math.max(3.2, dura * 1.9))
+  const de = prende(ini - (largura - dura) * 0.42, 0, duracao - largura)
+  return { ini: de, fim: de + largura }
+}
+
+/** Quanto do vídeo cabe na lupa longe dos sons: 4 s num curto, até 1 minuto num longo. */
+export const larguraDaPagina = (duracao: number) =>
+  Math.min(duracao, prende(Math.round(duracao / 16), 4, 60))
+/** Longe dos sons, a lupa anda de página em página: assim a onda não corre debaixo do dedo. */
+export function paginaDe(t: number, duracao: number): Trecho {
+  const largura = larguraDaPagina(duracao)
+  const ini = prende(Math.floor(t / largura) * largura, 0, duracao - largura)
+  return { ini, fim: ini + largura }
+}
+
+/** Segundos. Daqui em diante, a onda inteira é larga demais para o dedo acertar um som. */
+export const LONGO = 180
+/** Os minutos de um vídeo longo. Só alguns levam a hora, para ela caber até no celular. */
+export function minutosDe(duracao: number): { t: number; comHora: boolean }[] {
+  if (duracao < LONGO) return []
+  const passo = duracao <= 300 ? 1 : duracao <= 480 ? 2 : duracao <= 1200 ? 5 : 10
+  return Array.from({ length: Math.ceil(duracao / 60) - 1 }, (_, i) => ({
+    t: (i + 1) * 60,
+    comHora: (i + 1) % passo === 0,
+  }))
 }
 
 /** A onda mostra ao menos estes segundos em volta do trecho. */

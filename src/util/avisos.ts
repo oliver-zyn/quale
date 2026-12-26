@@ -32,8 +32,8 @@ export function avisar(texto: string, desfazer?: () => void) {
 }
 
 /**
- * Para quem está no teclado, leva o foco ao "Desfazer": o aviso fica no fim da página, longe demais
- * para chegar com o Tab antes de ele sumir. Com o mouse, não faz nada e devolve `false`.
+ * Para quem está no teclado, leva o foco ao "Desfazer": o aviso fica no fim do código da página, longe
+ * demais para chegar com o Tab antes de ele sumir. Com o mouse, não faz nada e devolve `false`.
  */
 export function focarDesfazer() {
   if (!aviso?.desfazer || !document.activeElement?.matches(':focus-visible')) return false
