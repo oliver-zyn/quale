@@ -5,6 +5,7 @@ import { ALTURA, fazerMiniatura, LARGURA } from './miniatura.ts'
 import { barras } from './onda.ts'
 import { ErroDeVideo } from './recusa.ts'
 import { Tocador } from './tocador.ts'
+import { seguirVolume } from './volume.ts'
 
 export const LIMITE_GB = 2
 export const LIMITE_MINUTOS = 30
@@ -89,9 +90,6 @@ class TocadorDeVideo extends Tocador {
   protected tempoAgora() {
     return this.#video.currentTime
   }
-  protected aplicarMudo() {
-    this.#video.muted = this.mudo
-  }
 }
 
 /** `aoLer` recebe quanto do áudio já foi lido, de 0 a 1. */
@@ -135,6 +133,7 @@ function midiaDoVideo(
   fechar: () => void,
 ): Midia {
   const tocador = new TocadorDeVideo(video, duracao)
+  const soltarVolume = seguirVolume(video)
   let fila: Promise<unknown> = Promise.resolve()
   return {
     arquivo,
@@ -156,6 +155,7 @@ function midiaDoVideo(
     },
     fechar() {
       tocador.pausar()
+      soltarVolume()
       // Uma miniatura pedida antes de trocar de vídeo ainda precisa do arquivo.
       void fila.finally(fechar)
     },

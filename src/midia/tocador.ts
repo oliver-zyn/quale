@@ -6,7 +6,6 @@ export abstract class Tocador {
   readonly duracao: number
   tempo = 0
   tocando = false
-  mudo = false
   readonly #ouvintes = new Set<() => void>()
   #quadro = 0
   #ate: number | null = null
@@ -19,7 +18,6 @@ export abstract class Tocador {
   protected abstract parar(): void
   protected abstract posicionar(t: number): void
   protected abstract tempoAgora(): number
-  protected abstract aplicarMudo(): void
 
   readonly assinar = (ouvinte: () => void) => {
     this.#ouvintes.add(ouvinte)
@@ -64,12 +62,6 @@ export abstract class Tocador {
     this.ir(ini)
     this.#ate = fim
     this.#andar()
-  }
-
-  porMudo(mudo: boolean) {
-    this.mudo = mudo
-    this.aplicarMudo()
-    this.#avisar()
   }
 
   #andar() {
