@@ -224,7 +224,9 @@ test('os créditos abrem pelo teclado, com autor, página e licença de cada som
 test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, nenhum', async ({
   page,
 }) => {
-  await page.clock.install()
+  // Parado: senão o relógio também anda sozinho, e numa máquina lenta um botão passa sem ser visto.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
   // Conta os passos marcados: depois do último botão, não pode sobrar nenhum.
   await page.addInitScript(() => {
     const w = window as unknown as { passos: number }
