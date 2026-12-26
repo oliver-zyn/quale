@@ -89,8 +89,6 @@ interface Props {
   midia: Midia
   /** Durante a busca, a agulha mostra até onde ela chegou e não se mexe com o mouse. */
   andamento: number | null
-  /** Nem marcar um trecho dá. */
-  presa: boolean
   trecho: TrechoMarcado | null
   sons: SomNaOnda[]
   aoIr: (t: number) => void
@@ -104,7 +102,7 @@ interface Props {
  * e o trecho se marca pelo botão e se ajusta pelas pontas.
  */
 export function Trilha(props: Props) {
-  const { midia, andamento, presa, trecho, sons, aoIr, aoMover, aoSoltar, aoRecomecar } = props
+  const { midia, andamento, trecho, sons, aoIr, aoMover, aoSoltar, aoRecomecar } = props
   const ref = useRef<HTMLDivElement>(null)
   const { tocador } = midia
   const { duracao } = tocador
@@ -118,7 +116,7 @@ export function Trilha(props: Props) {
   const naTela = (t: number) => (t - janela.ini) / larga
 
   const aoApertar = (e: PointerEvent) => {
-    if (e.button || presa) return
+    if (e.button) return
     const toque = e.pointerType === 'touch'
     if (toque && procurando) return
     const x0 = e.clientX

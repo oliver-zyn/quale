@@ -22,7 +22,7 @@ export const BotaoIcone = ({ icone, className, ...resto }: PropsDoIcone) => (
   </Botao>
 )
 
-const NOVA_ABA = { target: '_blank', rel: 'noopener noreferrer' } as const
+export const NOVA_ABA = { target: '_blank', rel: 'noopener noreferrer' } as const
 
 export const AbrirPagina = ({ nome, pagina }: { nome: string; pagina: string }) => (
   <a

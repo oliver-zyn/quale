@@ -1,9 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Busca, SomAchado, SomDoCatalogo, Trecho } from '../busca/contrato.ts'
 import { ErroAoBaixar } from '../busca/contrato.ts'
-import { buscaDeExemplo } from '../exemplo/busca.ts'
-import { midiaDeExemplo } from '../exemplo/midia.ts'
-import { ROTEIRO } from '../exemplo/roteiro.ts'
 import type { Midia } from '../midia/midia.ts'
 import type { MotivoDaRecusa } from '../midia/video.ts'
 import { abrirVideo, ErroDeVideo } from '../midia/video.ts'
@@ -46,9 +43,6 @@ export interface VideoAberto {
   escolhido: string | null
   trecho: TrechoMarcado | null
 }
-
-/** No exemplo, a imagem acompanha a busca: marcar um trecho no meio dela brigaria com isso. */
-export const presa = ({ midia, andamento }: VideoAberto) => andamento != null && !!midia.acompanhar
 
 /** Leva o foco ao que voltou: o id do som, ou nada se ele não existia antes. */
 type AoVoltar = (id: string | undefined) => void
@@ -103,7 +97,6 @@ export function useSessao(buscaDosVideos: Busca | null) {
         sinal,
         aoAndar(andamento) {
           if (sinal.aborted) return
-          midia.acompanhar?.(andamento * midia.tocador.duracao)
           mudar(() => ({ andamento }))
         },
         aoAchar(achados) {
@@ -116,7 +109,6 @@ export function useSessao(buscaDosVideos: Busca | null) {
       falha = e instanceof ErroAoBaixar ? 'baixar' : 'parou'
     }
     if (sinal.aborted) return
-    if (midia.acompanhar) midia.tocador.ir(0)
     // O resultado abre com o primeiro som escolhido, a não ser que a pessoa já tenha escolhido outro.
     mudar(({ sons, escolhido }) => ({
       andamento: null,
@@ -172,10 +164,6 @@ export function useSessao(buscaDosVideos: Busca | null) {
   const abrirArquivo = useCallback(
     (arquivo: File) => abrir(arquivo.name, (sinal) => abrirVideo(arquivo, sinal), buscaDosVideos),
     [abrir, buscaDosVideos],
-  )
-  const abrirExemplo = useCallback(
-    () => abrir(ROTEIRO.arquivo, async () => midiaDeExemplo(ROTEIRO), buscaDeExemplo(ROTEIRO)),
-    [abrir],
   )
   const cancelar = useCallback(() => {
     interromper()
@@ -247,7 +235,7 @@ export function useSessao(buscaDosVideos: Busca | null) {
   )
   const marcarAqui = useCallback(() => {
     const v = agora.current
-    if (!v || presa(v)) return
+    if (!v) return
     const t = v.midia.tocador.tempo
     marcar(t - 0.2, t + 0.8)
   }, [marcar])
@@ -338,7 +326,6 @@ export function useSessao(buscaDosVideos: Busca | null) {
     recusa,
     aberto,
     abrirArquivo,
-    abrirExemplo,
     cancelar,
     tentarDeNovo,
     tocarSom,

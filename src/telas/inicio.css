@@ -59,9 +59,6 @@
   transform: translateY(var(--afunda));
   box-shadow: 0 var(--traco-fino) 0 var(--cor-destaque-sombra);
 }
-.escolha .exemplo {
-  min-height: var(--alt-toque);
-}
 .escolha input:focus-visible ~ label {
   outline: var(--traco-forte) solid var(--cor-foco);
   outline-offset: var(--fora-do-anel);
@@ -76,11 +73,22 @@
   flex-direction: column;
 }
 .demonstracao .mesa {
-  --alt-bloco: var(--alt-bloco-exemplo);
+  --alt-bloco: var(--alt-bloco-abertura);
   flex: 1;
   grid-auto-rows: 1fr;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0 calc(var(--esp-2) * -1);
+}
+/* No lugar do nome, sem mudar o tamanho do botão. */
+.demonstracao [aria-busy='true'] {
+  position: relative;
+}
+.demonstracao [aria-busy='true'] .nome {
+  visibility: hidden;
+}
+.esperando {
+  position: absolute;
+  inset: var(--esp-3) var(--raio-bloco) auto;
 }
 
 @media (max-width: 760px) {

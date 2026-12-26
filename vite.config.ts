@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from './src/abertura/sons.ts'
 import { DESCRICAO, ENDERECO, NOME } from './src/site.ts'
 
 // Nem por engano o site consegue mandar algo para fora: connect-src só alcança o próprio site, de onde
@@ -59,8 +60,15 @@ const LICENCAS = [
 
 const CATALOGO = `Catálogo de sons
 Os nomes e os endereços são das páginas de https://www.myinstants.com e https://soundbible.com, onde
-cada som pode ser ouvido. O site não leva áudio nenhum: só medidas do espectro de cada som. Os sons
-são de quem os fez.
+cada som pode ser ouvido. Desses sons o site leva só medidas do espectro, e não o áudio. Os sons são
+de quem os fez.
+`
+
+const ABERTURA = `Sons da abertura
+Gravações do SoundBible, as únicas que o site leva. ${MUDANCAS}
+Licença de todas: ${LICENCA.nome}, ${LICENCA.endereco}
+
+${SONS_DA_ABERTURA.map((s) => `${s.nome}, de ${s.autor}\n${s.pagina}`).join('\n\n')}
 `
 
 const licencas: Plugin = {
@@ -74,7 +82,7 @@ const licencas: Plugin = {
     this.emitFile({
       type: 'asset',
       fileName: 'licencas.txt',
-      source: [...partes, CATALOGO].join(`\n${'='.repeat(72)}\n\n`),
+      source: [...partes, ABERTURA, CATALOGO].join(`\n${'='.repeat(72)}\n\n`),
     })
   },
 }

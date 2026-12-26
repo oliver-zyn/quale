@@ -95,7 +95,7 @@
   --alt-bloco: 100px;
   --alt-bloco-curta: 108px;
   --alt-bloco-cheia: 96px;
-  --alt-bloco-exemplo: 120px;
+  --alt-bloco-abertura: 120px;
   --alt-bloco-maxima: 162px;
   --alt-bloco-maxima-curta: 242px;
 
@@ -184,7 +184,7 @@
     --larg-bloco-cheia: 140px;
     --alt-bloco-curta: 116px;
     --alt-bloco-cheia: 100px;
-    --alt-bloco-exemplo: 96px;
+    --alt-bloco-abertura: 96px;
     --alt-bloco-maxima: 116px;
     --alt-bloco-maxima-curta: 124px;
     --larg-escala: 12px;

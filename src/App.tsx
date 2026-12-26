@@ -6,6 +6,7 @@ import { MAXIMO_DE_SONS } from './lista/sons.ts'
 import { Avisos } from './pecas/Avisos.tsx'
 import { Botao } from './pecas/Botoes.tsx'
 import { NOME } from './site.ts'
+import { Creditos } from './telas/Creditos.tsx'
 import { Inicio } from './telas/Inicio.tsx'
 import { MeusSons } from './telas/MeusSons.tsx'
 import type { SomComNome } from './telas/sons.ts'
@@ -60,7 +61,7 @@ export function App({ busca, guarda }: Props) {
   }, [rota])
 
   useEffect(() => {
-    const titulos = { inicio: 'Início', video: 'Vídeo', 'meus-sons': 'Meus sons' }
+    const titulos = { inicio: 'Início', video: 'Vídeo', 'meus-sons': 'Meus sons', creditos: 'Créditos' }
     document.title = `${NOME}: ${titulos[rota]}`
   }, [rota])
 
@@ -151,9 +152,10 @@ export function App({ busca, guarda }: Props) {
             recusa={recusa}
             buscaLigada={!!busca}
             aoEscolher={abrirArquivo}
-            aoVerExemplo={sessao.abrirExemplo}
+            aoVerCreditos={() => irPara('creditos')}
           />
         )}
+        {rota === 'creditos' && <Creditos aoVoltar={irAoInicio} />}
         {rota === 'video' && abrindo && <Abrindo arquivo={abrindo} aoCancelar={sessao.cancelar} />}
         {rota === 'video' && !abrindo && aberto && (
           <TelaDoVideo video={aberto} sessao={sessao} salvos={salvos} />
