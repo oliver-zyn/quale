@@ -9,10 +9,10 @@ const seguir = new Promise((r) => {
 
 async function atender(p, avisar) {
   if (p.servico === 'preparar') primeiro = p.parte === 0
-  if (p.servico === 'ler') {
+  if (p.servico === 'abrir') {
     // Outro vídeo aberto no mesmo teste não tem som nenhum.
-    conhecido = Math.abs(p.audio.amostras.length / p.audio.taxa - CASO.duracao) < 0.5
-    return { espectro: { quadros: 0, db: new Int16Array() }, bipes: [] }
+    conhecido = Math.abs((p.espectro.quadros * 256) / 22_050 - CASO.duracao) < 0.5
+    return { espectro: p.espectro, bipes: [] }
   }
   if (!primeiro || !conhecido) return p.servico === 'candidatos' ? [] : undefined
   if (p.servico === 'procurar') {

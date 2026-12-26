@@ -42,12 +42,7 @@ export function criarVolumes(taxa: number) {
  * Reduz os volumes a `n` barras de 0 a 1, cada uma com o momento mais alto do seu pedaço. Vista de
  * perto, a partir do segundo `ini`, a onda guarda a altura que tem no vídeo inteiro.
  */
-export function barras(
-  volumes: Float32Array,
-  duracao: number,
-  n: number,
-  ini = 0,
-): Float32Array {
+export function barras(volumes: Float32Array, duracao: number, n: number, ini = 0): Float32Array {
   const saida = new Float32Array(n)
   const porBarra = (duracao * MEDIDAS) / n
   const maior = volumes.reduce((a, b) => Math.max(a, b), 0)

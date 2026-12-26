@@ -62,8 +62,7 @@ export function medir(duracao: number) {
         let silencio = Math.round(falta * taxa)
         // O que se repete, ou vem antes do começo do vídeo, sai.
         if (silencio < 0) bloco = amostras.subarray(Math.min(-silencio, amostras.length))
-        for (; silencio > 0; silencio -= taxa)
-          converter(new Float32Array(Math.min(silencio, taxa)))
+        for (; silencio > 0; silencio -= taxa) converter(new Float32Array(Math.min(silencio, taxa)))
       }
       acertando = !bloco.length
       converter(bloco)

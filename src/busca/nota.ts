@@ -204,8 +204,7 @@ function avaliar(c: Casador, som: Impressao, de: number, ate: number, sabidos?: 
     Float32Array,
     Float32Array,
   ]
-  if (!quantos)
-    return { notas: paraNotas.subarray(0, ate - de).fill(0), costumes: sabidos ?? MUDO }
+  if (!quantos) return { notas: paraNotas.subarray(0, ate - de).fill(0), costumes: sabidos ?? MUDO }
   const dentro = (q: number) => Math.min(quadros, Math.max(0, q))
   const inicioB = sabidos ? dentro(de + som.distancia - P.folgaPar) : 0
   const fimB = sabidos ? dentro(ate + som.distancia + P.folgaPar) : quadros

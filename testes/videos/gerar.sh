@@ -27,6 +27,18 @@ f -f lavfi -i "color=red:s=180x320:r=12:d=3" -f lavfi -i "color=blue:s=180x320:r
 f -f lavfi -i "$imagem" -f lavfi -i "$som" "${h264[@]}" -c:a alac -ar 8000 audio-desconhecido.mov
 f -f lavfi -i "testsrc=s=320x180:r=12:d=60" -f lavfi -i "anoisesrc=a=0.02:d=60" "${h264[@]}" -crf 45 -c:a aac -b:a 24k um-minuto.mp4
 f -f lavfi -i "color=s=32x32:r=1:d=301" -f lavfi -i "anullsrc=r=8000:cl=mono" -t 301 "${vp9[@]}" -c:a libopus -b:a 6k -frame_duration 60 longo.webm
+# Meia hora quase muda, com um apito aos 29 min, e um minuto a mais do que o site aceita.
+mudo="color=s=32x32:r=1/10"
+f -f lavfi -i "$mudo:d=1799" -f lavfi -i "aevalsrc='0.6*sin(2*PI*880*t)*between(t,1740,1743)':s=8000:d=1799" \
+  "${h264[@]}" -c:a aac -b:a 8k meia-hora.mp4
+f -f lavfi -i "$mudo:d=1860" -f lavfi -i "anullsrc=r=8000:cl=mono" -t 1860 "${h264[@]}" -c:a aac -b:a 8k mais-de-meia-hora.mp4
+# Estéreo a 48.000 Hz, com o apito dos 4 s só no canal esquerdo.
+f -f lavfi -i "$imagem" -f lavfi -i "aevalsrc='0.6*sin(2*PI*880*t)*between(t,4,4.4)|0':s=48000:d=6" \
+  "${h264[@]}" -c:a aac -b:a 64k estereo-48.mov
+# O áudio some por 0,8 s, e os pacotes seguintes guardam a hora certa.
+buraco='noise=drop=gt(pts*tb\,2.6)*lt(pts*tb\,3.4)'
+f -i com-som.webm -map 0 -c copy -bsf:a "$buraco" buraco.webm
+f -i com-som.mp4 -map 0 -c copy -bsf:a "$buraco" buraco.mp4
 # Para os testes que dizem à busca o que responder (testes/apoio/casos.ts): só a duração importa.
 f -f lavfi -i "testsrc=s=180x320:r=12:d=22.5" -f lavfi -i "anoisesrc=a=0.02:d=22.5" "${h264[@]}" -crf 45 -c:a aac -b:a 24k dez-sons.mp4
 # MKV, que algumas ferramentas entregam com nome de MP4. O Chrome lê.

@@ -82,7 +82,10 @@ export function criarEspectro(taxa: number) {
   const uteis = P.janela / 2
   const filtros = filtrosMel()
   const { inverso, transformar } = criarFft(n)
-  const hann = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n))
+  const hann = Float64Array.from(
+    { length: n },
+    (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n),
+  )
   const re = new Float64Array(n)
   const im = new Float64Array(n)
   const energiaA = new Float64Array(uteis + 1)

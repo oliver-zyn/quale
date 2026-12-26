@@ -28,6 +28,19 @@ export const trocarBusca = (page: Page, caso = DEZ_SONS, param = 0) =>
     }),
   )
 
+/** Um navegador que não decodifica o áudio aos poucos: o Web Worker do site é o mesmo, sem isso. */
+export const semLerAosPoucos = (page: Page) =>
+  page.route(/\/leitor(-[\w-]+\.js|\.ts\?)/, async (rota) => {
+    const resposta = await rota.fetch()
+    await rota.fulfill({
+      response: resposta,
+      body: `delete self.AudioDecoder;${await resposta.text()}`,
+    })
+  })
+
+/** O Web Worker que lê o áudio, se estiver aberto. */
+export const leitor = (page: Page) => page.workers().find((w) => /\/leitor[-.]/.test(w.url()))
+
 /** Abre um vídeo de sons conhecidos e espera a busca terminar. */
 export async function abrirConhecido(page: Page, caso = DEZ_SONS) {
   await trocarBusca(page, caso)

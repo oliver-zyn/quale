@@ -24,12 +24,19 @@ const buscaFalsa = (procurar: string) => `
   import { ErroAoBaixar } from '/src/busca/contrato.ts'
   const som = (nome, instante, certeza = 'certo') =>
     ({ id: nome, nome, pagina: 'https://a.b/' + nome.toLowerCase(), instante, certeza })
+  // O primeiro instante em que alguma frequência chega perto do mais alto do vídeo.
+  const primeiroSom = ({ quadros, db }) => {
+    const alto = db.reduce((a, b) => Math.max(a, b)) - 15 * 64
+    let primeiro = quadros
+    db.forEach((v, i) => { if (v > alto) primeiro = Math.min(primeiro, i % quadros) })
+    return primeiro * 256 / 22050
+  }
   // Para o teste mandar na busca que está correndo.
   const esperar = (nome) => new Promise((r) => { window[nome] = r })
   export const FRASE_SEM_BUSCA = 'não devia aparecer'
   export const BUSCA = {
-    async procurar(audio, { sinal, aoAndar, aoAchar }) { ${procurar} },
-    async candidatos(audio, trecho, sinal, aoAchar) {
+    async procurar(espectro, { sinal, aoAndar, aoAchar }) { ${procurar} },
+    async candidatos(espectro, trecho, sinal, aoAchar) {
       return Array.from({ length: 9 }, (_, i) => ({ nome: 'Parecido ' + i, pagina: 'https://a.b/' + i }))
     },
   }`
@@ -41,9 +48,7 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
     page,
     '/src/busca/ligada.ts',
     buscaFalsa(`
-      // A 22.050 Hz o Chrome já teria tirado os agudos.
-      if (audio.taxa !== 44100) throw new Error('taxa')
-      const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.3) / audio.taxa
+      const pico = primeiroSom(espectro)
       aoAndar(0.5)
       aoAchar([som('Antes', 4)])
       aoAchar([
@@ -56,7 +61,7 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
   await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
   await abrirVideo(page, video('com-som.mp4'))
-  // O instante sai do áudio entregue à busca: o começo está certo.
+  // O instante sai do espectro entregue à busca: o começo está certo.
   await expect(page.locator(SONS)).toHaveText(['Apito 0:02,0', 'Talvez Depois 0:04,0'])
   await expect(page.getByText('não devia aparecer')).toHaveCount(0)
 
@@ -66,7 +71,8 @@ test('ligar a busca é trocar um arquivo: sons, trecho e miniatura do vídeo da 
   await page.getByRole('button', { name: /^Meus sons/ }).click()
   const imagem = page.locator('.grupo img')
   await expect(imagem).toHaveCount(1)
-  const cores = await imagem.evaluate((img: HTMLImageElement) => {
+  const cores = await imagem.evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
     const c = new OffscreenCanvas(80, 112).getContext('2d')!
     c.drawImage(img, 0, 0)
     const { data } = c.getImageData(0, 0, 80, 112)
@@ -80,8 +86,7 @@ test('a miniatura é do instante do som, e o som de um canal só chega à busca'
     page,
     '/src/busca/ligada.ts',
     buscaFalsa(`
-      const pico = audio.amostras.findIndex((v) => Math.abs(v) > 0.2) / audio.taxa
-      aoAchar([som('Azul', pico), som('Vermelho', 1)])`),
+      aoAchar([som('Azul', primeiroSom(espectro)), som('Vermelho', 1)])`),
   )
   await page.goto('/')
   await abrirVideo(page, video('canal-direito.mp4'))
@@ -92,22 +97,21 @@ test('a miniatura é do instante do som, e o som de um canal só chega à busca'
   await page.getByRole('button', { name: /^Meus sons/ }).click()
   await expect(page.locator('.grupo img')).toHaveCount(2)
   const cores = await page.locator('.grupo img').evaluateAll((l) =>
-    l.map((img) => {
-      const c = new OffscreenCanvas(1, 1).getContext('2d')!
-      c.drawImage(img as HTMLImageElement, 0, 0, 1, 1)
-      const [r, , b] = c.getImageData(0, 0, 1, 1).data
-      return r! > b! ? 'vermelho' : 'azul'
-    }),
+    Promise.all(
+      l.map(async (img) => {
+        await (img as HTMLImageElement).decode()
+        const c = new OffscreenCanvas(1, 1).getContext('2d')!
+        c.drawImage(img as HTMLImageElement, 0, 0, 1, 1)
+        const [r, , b] = c.getImageData(0, 0, 1, 1).data
+        return r! > b! ? 'vermelho' : 'azul'
+      }),
+    ),
   )
   expect(cores).toEqual(['azul', 'vermelho'])
 })
 
 test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ page }) => {
-  await trocarModulo(
-    page,
-    '/src/busca/ligada.ts',
-    buscaFalsa("aoAchar([som('Apito', 2)])"),
-  )
+  await trocarModulo(page, '/src/busca/ligada.ts', buscaFalsa("aoAchar([som('Apito', 2)])"))
   await page.goto('/')
   await abrirVideo(page, video('com-som.mp4'))
   await page.getByRole('button', { name: 'Salvar Apito' }).click()
@@ -123,6 +127,8 @@ test('se o índice do vídeo não puder ser lido, quem decide é o navegador', a
     '/mediabunny.js',
     `export const [MP4, QTFF, WEBM, MATROSKA] = [1, 2, 3, 4]
     export class BlobSource {}
+    export class AudioSampleSink {}
+    export class EncodedPacketSink {}
     export class Input {
       async getPrimaryAudioTrack() { throw new Error('não entendi') }
       dispose() {}
@@ -179,8 +185,8 @@ test('durante a busca dá para confirmar um som e marcar um trecho', async ({ pa
       aoAndar(0.8)
       aoAchar([som('Apito', 2, 'talvez'), som('Sino', 4.1, 'talvez')])
       await esperar('acabar')`).replace(
-      'async candidatos(audio, trecho, sinal, aoAchar) {',
-      `async candidatos(audio, trecho, sinal, aoAchar) {
+      'async candidatos(espectro, trecho, sinal, aoAchar) {',
+      `async candidatos(espectro, trecho, sinal, aoAchar) {
         await esperar('achar')
         aoAchar([{ nome: 'Primeiro', pagina: 'https://a.b/primeiro' }])
         await esperar('comparar')`,
@@ -338,7 +344,7 @@ for (const [saida, sair] of [
     )
     await page.goto('/')
     await abrirVideo(page, video('com-som.mp4'))
-    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Procurando os sons' })).toBeVisible()
     await sair(page)
     await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
     const cancelada = () =>

@@ -24,8 +24,7 @@ function pedir(
 ) {
   return new Promise<Fim>((ok, falhou) => {
     if (sinal.aborted) return falhou(sinal.reason)
-    const worker =
-      livre ?? new Worker(new URL('./leitor.ts', import.meta.url), { type: 'module' })
+    const worker = livre ?? new Worker(new URL('./leitor.ts', import.meta.url), { type: 'module' })
     livre = null
     const desistir = (motivo: unknown) => {
       sinal.removeEventListener('abort', cancelar)
