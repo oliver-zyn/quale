@@ -40,8 +40,9 @@ export function Contorno({ onda, painel, pontas, pedaco }: Props) {
     const meio = medida('--larg-do-aro') / 2
     const raio = parseFloat(getComputedStyle(painel.current).borderBottomLeftRadius) + meio
     const [esq, dir] = [p.left - o.left - meio, p.right - o.left + meio]
-    const a = Math.max(esq, f.left - o.left + agora[0] - meio)
-    const b = Math.min(dir, f.left - o.left + agora[1] + meio)
+    // Rolada para fora, a onda passa das bordas do painel: o pescoço fecha nelas, sem se cruzar.
+    const a = prende(f.left - o.left + agora[0] - meio, esq, dir)
+    const b = prende(f.left - o.left + agora[1] + meio, a, dir)
     const [topo, desce] = [f.top - o.top - meio, f.bottom - o.top]
     const [ombro, base] = [p.top - o.top, p.bottom - o.top + meio]
     const q = Math.min(medida('--raio-do-aro'), Math.max(0, (b - a) / 2))
