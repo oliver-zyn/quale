@@ -54,7 +54,7 @@ function Regua({ agora }: { agora: number }) {
   const aoApertar = (e: PointerEvent) => {
     if (e.button) return
     e.preventDefault()
-    campo.current!.focus({ preventScroll: true })
+    campo.current!.focus({ preventScroll: true, focusVisible: false })
     // Quem arrasta até o zero e liga o som de novo volta ao nível de antes do gesto.
     const volta = volumeAtual().nivel
     const por = ({ clientX }: { clientX: number }) => {
