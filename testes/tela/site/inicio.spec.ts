@@ -1,8 +1,16 @@
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from '../../../src/abertura/sons.ts'
 import { ENDERECO } from '../../../src/site.ts'
-import { abrirVideo, conferirLarguras, video } from '../../apoio/tela.ts'
+import {
+  abrirVideo,
+  conferirLarguras,
+  LARGURAS,
+  mudarTamanho,
+  video,
+} from '../../apoio/tela.ts'
 
-test('a tela inicial cabe em toda largura e não baixa a busca antes do vídeo', async ({ page }) => {
+test('a tela inicial cabe em toda largura e não baixa a busca nem áudio', async ({ page }) => {
   const pedidos: string[] = []
   page.on('request', (r) => pedidos.push(r.url()))
   await page.goto('/')
@@ -10,40 +18,207 @@ test('a tela inicial cabe em toda largura e não baixa a busca antes do vídeo',
   await expect(page.getByText('ainda não está ligada')).toHaveCount(0)
   await conferirLarguras(page)
   await page.waitForLoadState('networkidle')
-  expect(pedidos.filter((u) => /qcat|wasm|trabalhador|tons/.test(u))).toEqual([])
+  expect(pedidos.filter((u) => /qcat|wasm|trabalhador|tons|mp3/.test(u))).toEqual([])
 })
 
-test('os botões da abertura tocam sons gerados na hora, sem pedir nada', async ({ page }) => {
-  // Conta quem liga som, e não o que ele toca: cada som é uma receita diferente.
-  await page.addInitScript(() => {
-    const w = window as unknown as { ligados: number }
-    w.ligados = 0
-    const ligar = AudioScheduledSourceNode.prototype.start
-    for (const no of [OscillatorNode, AudioBufferSourceNode])
-      no.prototype.start = function (...args: []) {
-        w.ligados++
-        return ligar.apply(this, args)
+interface Tocada {
+  dura: number
+  pico: number
+  /** A maior amostra nos dois primeiros e nos dois últimos milissegundos: alta, o som estala. */
+  borda: number
+  parada: boolean
+}
+/** Anota cada gravação que o navegador começa a tocar. */
+const anotarTocadas = (page: Page) =>
+  page.addInitScript(() => {
+    const tocadas: Tocada[] = []
+    Object.assign(window, { tocadas })
+    const { start, stop } = AudioBufferSourceNode.prototype
+    const qual = new WeakMap<AudioBufferSourceNode, Tocada>()
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const maior = (amostras: Float32Array) => amostras.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+      const canal = this.buffer!.getChannelData(0)
+      const pouco = Math.round(this.buffer!.sampleRate * 0.002)
+      const esta = {
+        dura: this.buffer!.duration,
+        pico: maior(canal),
+        borda: Math.max(maior(canal.slice(0, pouco)), maior(canal.slice(-pouco))),
+        parada: false,
       }
+      qual.set(this, esta)
+      tocadas.push(esta)
+      return start.apply(this, args)
+    }
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      qual.get(this)!.parada = true
+      return stop.apply(this, args)
+    }
   })
-  const ligados = () => page.evaluate(() => (window as unknown as { ligados: number }).ligados)
+const tocadas = (page: Page) =>
+  page.evaluate(() => (window as unknown as { tocadas: Tocada[] }).tocadas)
+const botaoDe = (page: Page, nome: string) =>
+  page.getByRole('button', { name: new RegExp(`^(Tocar|Carregando) o exemplo ${nome}$`) })
+const aceso = (page: Page) => page.locator('.demonstracao .atual')
+
+test('cada botão da abertura baixa a gravação dele ao ser apertado, uma vez só, e a toca', async ({
+  page,
+}) => {
+  await anotarTocadas(page)
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   const pedidos: string[] = []
   // O Chrome pode pedir o ícone do site a qualquer hora.
   page.on('request', (r) => r.url().endsWith('/icone.svg') || pedidos.push(r.url()))
   await expect(page.getByRole('heading', { name: 'Sons de exemplo' })).toBeVisible()
-  const botoes = page.getByRole('button', { name: /^Tocar o exemplo / })
-  await expect(botoes).toHaveCount(10)
-  for (const botao of await botoes.all()) {
-    const antes = await ligados()
-    await botao.click()
-    expect(await ligados(), 'tocou').toBeGreaterThan(antes)
+  await expect(page.getByRole('button', { name: /^Tocar o exemplo / })).toHaveCount(10)
+  for (const [i, { nome, arquivo }] of SONS_DA_ABERTURA.entries()) {
+    await botaoDe(page, nome).click()
+    await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(i + 1)
+    expect(pedidos).toHaveLength(i + 1)
+    expect(pedidos[i]).toMatch(new RegExp(`^${new URL(page.url()).origin}/assets/${arquivo}-.+\\.mp3$`))
+    const { dura, pico, borda } = (await tocadas(page))[i]!
+    expect(dura, nome).toBeGreaterThan(0.3)
+    expect(dura, nome).toBeLessThan(5.1)
+    expect(pico, `${nome} tem som`).toBeGreaterThan(0.1)
+    expect(pico, `${nome} não distorce`).toBeLessThan(1)
+    expect(borda, `${nome} não estala`).toBeLessThan(0.01)
   }
-  await expect(page.locator('.demonstracao .atual')).toHaveCount(1)
-  await expect(page.locator('.demonstracao .atual')).toHaveCount(0)
-  await botoes.first().press('ArrowRight')
-  await expect(botoes.nth(1)).toBeFocused()
-  expect(pedidos).toEqual([])
+  await botaoDe(page, SONS_DA_ABERTURA[0]!.nome).click()
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(11)
+  expect(pedidos, 'tocar de novo não baixa de novo').toHaveLength(10)
+
+  await botaoDe(page, SONS_DA_ABERTURA[0]!.nome).press('ArrowRight')
+  await expect(botaoDe(page, SONS_DA_ABERTURA[1]!.nome)).toBeFocused()
+})
+
+test('apertar outro botão troca o som, e a luz apaga quando ele acaba', async ({ page }) => {
+  await anotarTocadas(page)
+  await page.goto('/')
+  await botaoDe(page, 'Crickets').click()
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
+  await expect(aceso(page)).toHaveText('Crickets')
+  await botaoDe(page, 'Camera Shutter Click').click()
+  await expect(aceso(page)).toHaveText('Camera Shutter Click')
+  await expect.poll(() => tocadas(page).then((t) => t.map((x) => x.parada))).toEqual([true, false])
+  await expect(aceso(page)).toHaveCount(0)
+
+  // Abrir um vídeo também cala.
+  await botaoDe(page, 'Crickets').click()
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(3)
+  await abrirVideo(page, video('com-som.mp4'))
+  await expect.poll(() => tocadas(page).then((t) => t[2]!.parada)).toBe(true)
+})
+
+test('com a rede lenta, o botão mostra que carrega, e outro botão passa na frente', async ({
+  page,
+}) => {
+  await anotarTocadas(page)
+  let soltar = () => {}
+  const espera = new Promise<void>((r) => (soltar = r))
+  let pedidos = 0
+  await page.route('**/crickets-*.mp3', async (rota) => {
+    pedidos++
+    await espera
+    await rota.continue().catch(() => {})
+  })
+  await page.goto('/')
+  const lento = botaoDe(page, 'Crickets')
+  await lento.click()
+  await expect(lento).toHaveAttribute('aria-busy', 'true')
+  await expect(lento.getByText('Carregando')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Carregando Crickets')
+  await conferirLarguras(page)
+  await lento.click()
+  await lento.click()
+  expect(pedidos, 'insistir não recomeça').toBe(1)
+
+  await botaoDe(page, 'Camera Shutter Click').click()
+  await expect(lento).toHaveAttribute('aria-busy', 'false')
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
+  await expect(aceso(page)).toHaveCount(0)
+  await expect(page.locator('.aviso')).toHaveCount(0)
+  soltar()
+  await lento.click()
+  await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(2)
+  await expect(aceso(page)).toHaveText('Crickets')
+})
+
+test('"Carregando" não muda o tamanho do botão', async ({ page }) => {
+  await page.route('**/*.mp3', () => {})
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  for (const tamanho of LARGURAS) {
+    await mudarTamanho(page, tamanho)
+    // O nome mais curto e o mais comprido.
+    for (const nome of ['Ta Da', 'Camera Shutter Click']) {
+      const botao = botaoDe(page, nome)
+      const altura = () => botao.evaluate((b: HTMLElement) => b.offsetHeight)
+      const antes = await altura()
+      await botao.click()
+      await expect(botao).toHaveAttribute('aria-busy', 'true')
+      expect(await altura(), `${nome}, ${tamanho.width} px`).toBe(antes)
+      const cabe = await botao.locator('.esperando').evaluate((texto) => {
+        const [a, b] = [texto, texto.closest('button')!].map((el) => el.getBoundingClientRect())
+        const dentro = a!.right <= b!.right && a!.bottom <= b!.bottom
+        return dentro && texto.scrollWidth <= texto.clientWidth
+      })
+      expect(cabe, `Carregando cabe, ${tamanho.width} px`).toBe(true)
+    }
+  }
+})
+
+for (const [caso, falhar] of [
+  ['sem internet', (rota: Route) => rota.abort()],
+  ['o arquivo que falta', (rota: Route) => rota.fulfill({ status: 404 })],
+  ['áudio estragado', (rota: Route) => rota.fulfill({ body: 'nada' })],
+] as const)
+  test(`falha ao tocar (${caso}): avisa, apaga o botão, e apertar de novo funciona`, async ({
+    page,
+  }) => {
+    await anotarTocadas(page)
+    let vezes = 0
+    await page.route('**/crickets-*.mp3', (rota) => (vezes++ ? rota.continue() : falhar(rota)))
+    await page.goto('/')
+    await botaoDe(page, 'Crickets').click()
+    await expect(page.locator('.aviso')).toContainText('Não deu para tocar Crickets')
+    await expect(aceso(page)).toHaveCount(0)
+    await expect(botaoDe(page, 'Crickets')).toHaveAttribute('aria-busy', 'false')
+    await botaoDe(page, 'Crickets').click()
+    await expect.poll(() => tocadas(page).then((t) => t.length)).toBe(1)
+  })
+
+test('se o navegador não abrir o áudio, a tela avisa', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class {
+      constructor() {
+        throw new DOMException('sem saída de som', 'NotSupportedError')
+      }
+    } as unknown as typeof AudioContext
+  })
+  await page.goto('/')
+  await botaoDe(page, 'Ta Da').click()
+  await expect(page.locator('.aviso')).toContainText('Não deu para tocar Ta Da')
+  await expect(aceso(page)).toHaveCount(0)
+})
+
+test('os créditos abrem pelo teclado, com autor, página e licença de cada som', async ({ page }) => {
+  await page.goto('/')
+  await botaoDe(page, SONS_DA_ABERTURA.at(-1)!.nome).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Créditos dos sons' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#creditos$/)
+  await expect(page.getByRole('heading', { name: 'Créditos dos sons' })).toBeVisible()
+  await expect(page.getByRole('link', { name: LICENCA.nome })).toHaveAttribute('href', LICENCA.endereco)
+  await expect(page.getByText(MUDANCAS)).toBeVisible()
+  const linhas = page.locator('.creditos li')
+  await expect(linhas).toHaveText(SONS_DA_ABERTURA.map((s) => `${s.nome}de ${s.autor}`))
+  for (const [i, { nome, pagina }] of SONS_DA_ABERTURA.entries())
+    await expect(linhas.nth(i).getByRole('link', { name: nome })).toHaveAttribute('href', pagina)
+  await conferirLarguras(page)
+  await page.reload()
+  await page.getByRole('button', { name: 'Voltar ao início' }).click()
+  await expect(page.getByRole('heading', { name: 'Qual é o nome daquele som?' })).toBeVisible()
 })
 
 test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, nenhum', async ({
@@ -62,26 +237,25 @@ test('ao abrir, os botões acendem um a um uma vez só; com movimento reduzido, 
   })
   const passos = () => page.evaluate(() => (window as unknown as { passos: number }).passos)
   await page.goto('/')
-  const aceso = page.locator('.demonstracao .atual')
   const nomes = await page.locator('.demonstracao .nome').allTextContents()
-  await expect(aceso).toHaveCount(0)
+  await expect(aceso(page)).toHaveCount(0)
   for (const nome of nomes) {
     await page.clock.runFor(420)
-    await expect(aceso).toHaveText(nome)
+    await expect(aceso(page)).toHaveText(nome)
   }
   await page.clock.runFor(420)
-  await expect(aceso).toHaveCount(0)
+  await expect(aceso(page)).toHaveCount(0)
   const dados = await passos()
   expect(dados).toBeGreaterThanOrEqual(nomes.length)
   await page.clock.runFor(4200)
-  await expect(aceso).toHaveCount(0)
+  await expect(aceso(page)).toHaveCount(0)
   expect(await passos(), 'o passeio acabou').toBe(dados)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
   await expect(page.locator('.demonstracao')).toBeVisible()
   await page.clock.runFor(420)
-  await expect(aceso).toHaveCount(0)
+  await expect(aceso(page)).toHaveCount(0)
 })
 
 test('no celular, a frase fala do celular, e não há onde soltar', async ({ browser }) => {

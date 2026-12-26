@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
-  abrirExemplo,
+  abrirConhecido,
+  abrirVideo,
   arrastar,
   conferirLarguras,
   conferirTela,
@@ -9,23 +10,18 @@ import {
   mudarTamanho,
   posicao,
   SONS,
+  trocarBusca,
+  video,
 } from '../../apoio/tela.ts'
+import { DEZ_SONS } from '../../apoio/casos.ts'
 
-const DURACAO = 22.5
+const { duracao: DURACAO } = DEZ_SONS
 
 test('os sons surgem durante a busca, e cancelar volta ao início', async ({ page }) => {
+  await trocarBusca(page, DEZ_SONS, 3)
   await page.goto('/')
-  // O relógio só anda quando o teste manda: numa máquina lenta, a busca acabaria antes da conferência.
-  await page.evaluate(() => {
-    let agora = performance.now()
-    performance.now = () => agora
-    Object.assign(window, { passar: (ms: number) => (agora += ms) })
-  })
-  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
-  await expect(page.getByRole('progressbar')).toBeVisible()
-  await expect(page.locator(SONS)).toHaveCount(0)
-  await page.evaluate(() => (window as unknown as { passar(ms: number): void }).passar(2500))
-  await expect(page.locator(SONS).first()).toBeVisible()
+  await abrirVideo(page, video(DEZ_SONS.video))
+  await expect(page.locator(SONS)).toHaveCount(3)
   await expect(page.getByRole('progressbar')).toBeVisible()
   await conferirLarguras(page)
   await page.getByRole('button', { name: 'Cancelar' }).click()
@@ -33,7 +29,7 @@ test('os sons surgem durante a busca, e cancelar volta ao início', async ({ pag
 })
 
 test('tocar, ir até um som, copiar o nome e salvar', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await expect(page.locator(SONS)).toHaveCount(10)
   await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeFocused()
   await conferirLarguras(page)
@@ -64,7 +60,7 @@ test('tocar, ir até um som, copiar o nome e salvar', async ({ page }) => {
 })
 
 test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const atual = page.locator('.bloco.atual')
   await expect(atual).toHaveText('Metal pipe clang 0:02,0')
   const painel = page.locator('.painel-do-som')
@@ -131,7 +127,7 @@ test('abre com o primeiro som escolhido, cada um na cor do tom', async ({ page }
 test('apertar um som toca só o pedaço dele; tocar o vídeo passa a vez de som em som', async ({
   page,
 }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const atual = page.locator('.bloco.atual')
   const parado = page.getByRole('button', { name: 'Tocar', exact: true })
   await escolher(page, 'bonk meme')
@@ -148,7 +144,7 @@ test('apertar um som toca só o pedaço dele; tocar o vídeo passa a vez de som 
 })
 
 test('"Talvez" se confirma ou se troca por um parecido', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'Fast swoosh')
   await page.getByRole('button', { name: 'Não é Fast swoosh, ver parecidos' }).click()
   await expect(page.locator('.cands li')).toHaveCount(4)
@@ -160,7 +156,7 @@ test('"Talvez" se confirma ou se troca por um parecido', async ({ page }) => {
 })
 
 test('marcar um trecho, ouvir só ele, comparar e escolher', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await arrastar(page, 13.4, 14.4, DURACAO, false)
   await expect(page.locator(SONS), 'os nomes ficam enquanto arrasta').toHaveCount(10)
   await page.mouse.up()
@@ -189,7 +185,7 @@ test('marcar um trecho, ouvir só ele, comparar e escolher', async ({ page }) =>
 const segundos = (t: string) => Number(t.split(':')[1]!.replace(',', '.'))
 
 test('arrastar outro trecho com um aberto não tira a onda do lugar', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Não é FAAAH, ver parecidos' }).click()
   await expect(page.getByRole('button', { name: 'Tirar da lista' })).toBeVisible()
@@ -210,7 +206,7 @@ test('arrastar outro trecho com um aberto não tira a onda do lugar', async ({ p
 test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita', async ({
   page,
 }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await page.keyboard.press('m')
   await page.getByRole('button', { name: 'Pedir para incluir' }).click()
   await expect(page.getByRole('textbox', { name: 'Como é este som?' })).toBeFocused()
@@ -222,7 +218,7 @@ test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita',
   await page.getByRole('button', { name: 'Copiar pedido' }).click()
   await expect(page.locator(SONS, { hasText: 'Sem nome, pedido copiado' })).toBeVisible()
   const pedido = await page.evaluate(() => navigator.clipboard.readText())
-  expect(pedido).toContain('pato-no-palco.mp4')
+  expect(pedido).toContain('dez-sons.mp4')
   expect(pedido).toContain('um sininho')
 
   await page.getByRole('button', { name: 'Apagar marca' }).click()
@@ -236,7 +232,7 @@ test('pedir para incluir copia um texto, e a marca pode ser apagada e desfeita',
 })
 
 test('escolher, confirmar e trocar um nome podem ser desfeitos', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const nomes = page.locator(SONS)
   const antes = await nomes.allTextContents()
   const desfazer = page.getByRole('button', { name: 'Desfazer' })
@@ -275,7 +271,7 @@ test('escolher, confirmar e trocar um nome podem ser desfeitos', async ({ page }
 test('o painel de um som da lista deixa tirar, com desfazer, e fechar não muda nada', async ({
   page,
 }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const nomes = page.locator(SONS)
   const antes = await nomes.allTextContents()
   const tirar = page.getByRole('button', { name: 'Tirar da lista' })
@@ -333,7 +329,7 @@ test('o painel de um som da lista deixa tirar, com desfazer, e fechar não muda 
 
 test('nome comprido cabe no botão e no painel, em toda largura', async ({ page }) => {
   const nome = 'Umsomdenomeenormesemnenhumespaco com um nome bem comprido'
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   await page.evaluate((nome) => {
     for (const el of document.querySelectorAll('.bloco.atual .nome, .painel-do-som .nome'))
@@ -371,7 +367,7 @@ test('se o navegador não deixar copiar, a tela diz e mostra o texto', async ({ 
     navigator.clipboard.writeText = () => Promise.reject(new Error('não'))
     document.execCommand = () => false
   })
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   const copiar = page.getByRole('button', { name: 'Copiar nome: FAAAH' })
   await copiar.click()
@@ -385,7 +381,7 @@ test('se o navegador não deixar copiar, a tela diz e mostra o texto', async ({ 
 })
 
 test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await page.keyboard.press('m')
   await expect(page.locator('.painel')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -403,7 +399,7 @@ test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({
   expect(await posicao(page)).toBe(DURACAO)
 
   await page.reload()
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const semFoco: string[] = []
   const paradas = new Set<string>()
   for (let i = 0; i < 30; i++) {
@@ -425,7 +421,7 @@ test('teclado: Esc, setas entre nomes, agulha e foco visível em tudo', async ({
 })
 
 test('com a aba escondida, pausa', async ({ page }) => {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await page.keyboard.press('Space')
   await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
   await page.evaluate(() => {
@@ -437,7 +433,7 @@ test('com a aba escondida, pausa', async ({ page }) => {
 
 test('com movimento reduzido nada desliza', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const duracoes = await page.evaluate(() =>
     [...document.querySelectorAll('*')].map((el) => getComputedStyle(el).transitionDuration),
   )
@@ -451,7 +447,7 @@ test('no toque, um toque na onda leva o vídeo e não marca trecho', async ({ br
     isMobile: true,
   })
   const page = await contexto.newPage()
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   const r = (await page.locator('.trilha').boundingBox())!
   const [x, y] = [(parte: number) => r.x + r.width * parte, r.y + 20]
   await page.touchscreen.tap(x(0.3), y)

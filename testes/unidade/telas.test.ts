@@ -2,8 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { SomAchado } from '../../src/busca/contrato.ts'
-import { MESA_DE_EXEMPLO } from '../../src/exemplo/mesa.ts'
-import { ROTEIRO } from '../../src/exemplo/roteiro.ts'
 import { barras, donos, volumes } from '../../src/midia/onda.ts'
 import type { SomNaTela } from '../../src/telas/sons.ts'
 import {
@@ -16,7 +14,6 @@ import {
   somDaVez,
   vizinho,
 } from '../../src/telas/sons.ts'
-import { lerTons, resumo } from '../../src/tons/tons.ts'
 import { textoDoPedido } from '../../src/util/pedido.ts'
 import { simples, tempo, tempoCurto } from '../../src/util/texto.ts'
 
@@ -112,19 +109,6 @@ test('a onda chega perto do trecho e só muda de lugar quando ele encosta na bor
   expect(janelaDoTrecho({ ini: 18.1, fim: 21 }, 60, janela).ini).toBeLessThan(18)
   expect(janelaDoTrecho({ ini: 0, fim: 0.5 }, 60)).toEqual({ ini: 0, fim: 5 })
   expect(janelaDoTrecho({ ini: 1, fim: 2 }, 3)).toEqual({ ini: 0, fim: 3 })
-})
-
-test('os sons da abertura têm o tom medido do som de verdade', () => {
-  const bytes = readFileSync('src/tons/tons.bin')
-  const tons = lerTons(new Uint8Array(bytes).buffer)
-  const doExemplo = [
-    ...ROTEIRO.eventos.flatMap((e) => e.som ?? []),
-    ...Object.values(ROTEIRO.parecidos).flat(),
-  ]
-  for (const { nome, tom } of MESA_DE_EXEMPLO) {
-    const { pagina } = doExemplo.find((s) => s.nome === nome)!
-    expect(tons.get(resumo(pagina)), nome).toBe(tom)
-  }
 })
 
 test('som da busca sem link https não entra na tela', () => {

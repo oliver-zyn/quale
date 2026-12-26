@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { UM_MINUTO } from '../../apoio/casos.ts'
 import {
-  abrirExemplo,
+  abrirConhecido,
   abrirVideo,
   arrastar,
   conferirLarguras,
@@ -111,7 +112,7 @@ test('trocar de vídeo logo depois de salvar não perde a miniatura', async ({ p
   await abrirVideo(page, video('com-som.mp4'))
   await page.getByRole('button', { name: 'Salvar Apito' }).click()
   await page.getByRole('button', { name: 'Novo vídeo' }).click()
-  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
+  await abrirVideo(page, video('com-som.webm'))
   await page.getByRole('button', { name: /^Meus sons/ }).click()
   await expect(page.locator('.grupo img')).toHaveCount(1)
 })
@@ -360,12 +361,7 @@ test('nenhum som achado', async ({ page }) => {
 })
 
 test('25 sons em 60 segundos continuam legíveis e clicáveis', async ({ page }) => {
-  await trocarModulo(
-    page,
-    '/src/exemplo/roteiro.ts',
-    "export { ROTEIRO } from '/testes/apoio/roteiro-cheio.ts'",
-  )
-  await abrirExemplo(page)
+  await abrirConhecido(page, UM_MINUTO)
   await expect(page.locator(SONS)).toHaveCount(25)
   await conferirLarguras(page)
   for (const tamanho of LARGURAS) {
@@ -385,12 +381,7 @@ test('25 sons em 60 segundos continuam legíveis e clicáveis', async ({ page })
 })
 
 test('no celular, o painel e o aviso não tapam o último botão', async ({ page }) => {
-  await trocarModulo(
-    page,
-    '/src/exemplo/roteiro.ts',
-    "export { ROTEIRO } from '/testes/apoio/roteiro-cheio.ts'",
-  )
-  await abrirExemplo(page)
+  await abrirConhecido(page, UM_MINUTO)
   await page.getByRole('button', { name: /^Não é/ }).click()
   await page.getByRole('button', { name: 'Tirar da lista' }).click()
   for (const tamanho of LARGURAS.filter((t) => t.width < 700)) {

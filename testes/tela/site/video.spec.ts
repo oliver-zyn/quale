@@ -2,6 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from '../../../src/abertura/sons.ts'
+import { DEZ_SONS } from '../../apoio/casos.ts'
 import {
   abrirVideo,
   arrastar,
@@ -9,6 +11,7 @@ import {
   lerOnda,
   posicao,
   SONS,
+  trocarBusca,
   video,
 } from '../../apoio/tela.ts'
 import { LUGARES } from '../../unidade/busca/sintetico.ts'
@@ -151,9 +154,10 @@ test('o vídeo termina, e tocar de novo recomeça', async ({ page }) => {
 })
 
 test('trocar de vídeo no meio: vale o último, solto na tela', async ({ page }) => {
+  await trocarBusca(page, DEZ_SONS, 3)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
-  await expect(page.locator(SONS).first()).toBeVisible()
+  await abrirVideo(page, video(DEZ_SONS.video))
+  await expect(page.locator(SONS)).toHaveCount(3)
   await soltar(page, 'com-som.mp4')
   await soltar(page, 'com-som.webm')
   await expect(page.getByRole('heading', { name: 'com-som.webm' })).toBeVisible()
@@ -291,6 +295,9 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   })
   page.on('websocket', (w) => pedidos.push(w.url()))
 
+  await page.route('**/*.qcat', (rota) =>
+    rota.fulfill({ body: readFileSync('testes/unidade/busca/sintetico.qcat') }),
+  )
   // O primeiro vídeo traz a busca, do próprio site. Daí em diante nem a internet faz falta.
   await abrirVideo(page, video('com-som.mp4'))
   await expect(page.getByRole('heading', { name: NADA })).toBeVisible()
@@ -312,9 +319,9 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
   await page.getByRole('textbox').fill('apito')
   await page.getByRole('button', { name: 'Copiar pedido' }).click()
   await page.getByRole('button', { name: 'Novo vídeo' }).click()
-  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
-  await page.getByRole('button', { name: 'Salvar Metal pipe clang' }).click()
-  await page.getByRole('button', { name: 'Copiar nome: Metal pipe clang' }).click()
+  await abrirVideo(page, video('sintetico.mp4'))
+  await page.getByRole('button', { name: 'Salvar Som A' }).click()
+  await page.getByRole('button', { name: 'Copiar nome: Som A' }).click()
   await page.getByRole('button', { name: /^Meus sons/ }).click()
   const baixado = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Baixar a lista' }).click()
@@ -330,6 +337,9 @@ test('nenhum pedido sai do site ao abrir, tocar, salvar, copiar e baixar', async
     'Mozilla Public License',
     'Vanilagy/mediabunny',
     'https://soundbible.com',
+    LICENCA.endereco,
+    MUDANCAS,
+    ...SONS_DA_ABERTURA.map((s) => `${s.nome}, de ${s.autor}\n${s.pagina}`),
   ])
     expect(licencas).toContain(parte)
   await context.setOffline(true)

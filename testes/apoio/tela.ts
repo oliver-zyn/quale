@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { DEZ_SONS, paraOTrabalhador } from './casos.ts'
 
 /** Os botões dos sons do vídeo. */
 export const SONS = '[data-som]'
@@ -11,13 +13,27 @@ export async function abrirVideo(page: Page, arquivo: Parameters<Page['setInputF
   await page.locator('#arquivo').setInputFiles(arquivo)
 }
 
-/** Abre o exemplo e espera a busca terminar. */
-export async function abrirExemplo(page: Page) {
+/**
+ * Faz a busca responder o que está no caso. O site é o mesmo que vai ao ar: só o arquivo do Web Worker
+ * é trocado, na rede. Com `param`, a busca para depois de tantos sons, até `seguirBusca`.
+ */
+export const trocarBusca = (page: Page, caso = DEZ_SONS, param = 0) =>
+  page.route(/\/trabalhador(-[\w-]+\.js|\.ts\?)/, (rota) =>
+    rota.fulfill({
+      contentType: 'text/javascript',
+      body: [
+        `const CASO = ${JSON.stringify(paraOTrabalhador(caso, param))}`,
+        readFileSync('testes/apoio/trabalhador-falso.js', 'utf8'),
+      ].join('\n'),
+    }),
+  )
+
+/** Abre um vídeo de sons conhecidos e espera a busca terminar. */
+export async function abrirConhecido(page: Page, caso = DEZ_SONS) {
+  await trocarBusca(page, caso)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ver com um exemplo' }).click()
-  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible({
-    timeout: 12_000,
-  })
+  await abrirVideo(page, video(caso.video))
+  await expect(page.getByRole('button', { name: 'Tocar', exact: true })).toBeVisible()
 }
 
 /** Aperta o botão do som, que passa a ser o do painel. */
