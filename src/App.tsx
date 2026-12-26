@@ -6,6 +6,7 @@ import { MAXIMO_DE_SONS } from './lista/sons.ts'
 import { Avisos } from './pecas/Avisos.tsx'
 import { Botao } from './pecas/Botoes.tsx'
 import { NOME } from './site.ts'
+import { Creditos } from './telas/Creditos.tsx'
 import { Inicio } from './telas/Inicio.tsx'
 import { MeusSons } from './telas/MeusSons.tsx'
 import type { SomComNome } from './telas/sons.ts'
@@ -42,13 +43,14 @@ export function App({ busca, guarda }: Props) {
     if (rota !== pedida) irPara(rota, true)
   }, [rota, pedida])
 
-  // O botão de voltar do navegador também larga a busca: do início não há como chegar até ela.
-  const { cancelar } = sessao
+  // O botão de voltar do navegador também larga a busca: destas telas não há como chegar até ela.
+  const { interromper } = sessao
   const anterior = useRef(rota)
   useEffect(() => {
-    if (rota === 'inicio' && anterior.current !== rota && procurando) cancelar()
+    const fora = rota === 'inicio' || rota === 'creditos'
+    if (fora && anterior.current !== rota && procurando) interromper()
     anterior.current = rota
-  }, [rota, procurando, cancelar])
+  }, [rota, procurando, interromper])
 
   const tela = useRef<HTMLElement>(null)
   const primeira = useRef(true)
@@ -60,7 +62,12 @@ export function App({ busca, guarda }: Props) {
   }, [rota])
 
   useEffect(() => {
-    const titulos = { inicio: 'Início', video: 'Vídeo', 'meus-sons': 'Meus sons' }
+    const titulos = {
+      inicio: 'Início',
+      video: 'Vídeo',
+      'meus-sons': 'Meus sons',
+      creditos: 'Créditos',
+    }
     document.title = `${NOME}: ${titulos[rota]}`
   }, [rota])
 
@@ -120,8 +127,10 @@ export function App({ busca, guarda }: Props) {
           {NOME}
         </a>
         <nav aria-label="Principal">
-          {(rota === 'meus-sons' || (rota === 'inicio' && recusa)) && temVideo && (
-            <Botao className="puro" onClick={() => irPara('video')}>Voltar ao vídeo</Botao>
+          {temVideo && (rota === 'inicio' ? recusa : rota !== 'video') && (
+            <Botao className="puro" onClick={() => irPara('video')}>
+              Voltar ao vídeo
+            </Botao>
           )}
           {!procurando && (rota === 'video' || (rota === 'meus-sons' && !temVideo)) && (
             <Botao className="puro" onClick={irAoInicio}>
@@ -151,9 +160,10 @@ export function App({ busca, guarda }: Props) {
             recusa={recusa}
             buscaLigada={!!busca}
             aoEscolher={abrirArquivo}
-            aoVerExemplo={sessao.abrirExemplo}
+            aoVerCreditos={() => irPara('creditos')}
           />
         )}
+        {rota === 'creditos' && <Creditos aoVoltar={irAoInicio} />}
         {rota === 'video' && abrindo && <Abrindo arquivo={abrindo} aoCancelar={sessao.cancelar} />}
         {rota === 'video' && !abrindo && aberto && (
           <TelaDoVideo video={aberto} sessao={sessao} salvos={salvos} />

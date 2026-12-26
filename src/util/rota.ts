@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const ROTAS = ['inicio', 'video', 'meus-sons'] as const
+const ROTAS = ['inicio', 'video', 'meus-sons', 'creditos'] as const
 export type Rota = (typeof ROTAS)[number]
 
 const ouvintes = new Set<() => void>()

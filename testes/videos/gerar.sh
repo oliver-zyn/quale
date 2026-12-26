@@ -27,6 +27,8 @@ f -f lavfi -i "color=red:s=180x320:r=12:d=3" -f lavfi -i "color=blue:s=180x320:r
 f -f lavfi -i "$imagem" -f lavfi -i "$som" "${h264[@]}" -c:a alac -ar 8000 audio-desconhecido.mov
 f -f lavfi -i "testsrc=s=320x180:r=12:d=60" -f lavfi -i "anoisesrc=a=0.02:d=60" "${h264[@]}" -crf 45 -c:a aac -b:a 24k um-minuto.mp4
 f -f lavfi -i "color=s=32x32:r=1:d=301" -f lavfi -i "anullsrc=r=8000:cl=mono" -t 301 "${vp9[@]}" -c:a libopus -b:a 6k -frame_duration 60 longo.webm
+# Para os testes que dizem à busca o que responder (testes/apoio/casos.ts): só a duração importa.
+f -f lavfi -i "testsrc=s=180x320:r=12:d=22.5" -f lavfi -i "anoisesrc=a=0.02:d=22.5" "${h264[@]}" -crf 45 -c:a aac -b:a 24k dez-sons.mp4
 # MKV, que algumas ferramentas entregam com nome de MP4. O Chrome lê.
 f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${h264[@]}" -c:a aac -b:a 48k -f matroska mkv-com-outro-nome.mp4
 # O áudio inventado dos testes da busca, com os sons do catálogo de mentira.

@@ -119,8 +119,7 @@
 .agulha.fora::before {
   visibility: hidden;
 }
-.procurando .agulha,
-.presa .trilha {
+.procurando .agulha {
   cursor: default;
 }
 .trecho {

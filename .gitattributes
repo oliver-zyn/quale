@@ -6,3 +6,4 @@
 *.mov binary
 *.qcat binary
 *.wasm binary
+*.mp3 binary

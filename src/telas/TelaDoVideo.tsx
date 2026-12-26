@@ -15,7 +15,6 @@ import type { SomComNome, SomNaTela } from './sons.ts'
 import { pedacoDoSom, somDaVez } from './sons.ts'
 import { Trilha } from './Trilha.tsx'
 import type { Sessao, VideoAberto } from './useSessao.ts'
-import { presa } from './useSessao.ts'
 
 export interface Salvos {
   tem: (pagina: string) => boolean
@@ -79,7 +78,6 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
   const classes = [
     'folha',
     procurando && 'procurando',
-    presa(video) && 'presa',
     solto && 'marcando',
     !sons.length && 'sem-sons',
   ]
@@ -141,7 +139,6 @@ export function TelaDoVideo({ video, sessao, salvos }: Props) {
           <Trilha
             midia={midia}
             andamento={andamento}
-            presa={presa(video)}
             trecho={trecho}
             sons={naOnda}
             aoIr={sessao.irParaInstante}
@@ -391,7 +388,7 @@ function useAtalhos(tocador: Tocador, procurando: boolean, sessao: Sessao) {
     const aoSoltar = (e: KeyboardEvent) => {
       if (e.key === ' ' && (e.target as Element).closest('[data-som]')) e.preventDefault()
     }
-    // Com a aba escondida, ninguém para o trecho no fim nem conta o tempo do exemplo.
+    // Com a aba escondida, ninguém para o trecho no fim.
     const aoEsconder = () => {
       if (document.hidden) tocador.pausar()
     }

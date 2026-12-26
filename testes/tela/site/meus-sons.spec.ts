@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { abrirExemplo, conferirLarguras, escolher, SONS } from '../../apoio/tela.ts'
+import { abrirConhecido, conferirLarguras, escolher, SONS } from '../../apoio/tela.ts'
 
 const itens = '.grupo li'
 const meusSons = (page: Page) => page.getByRole('button', { name: /^Meus sons/ }).click()
@@ -20,7 +20,7 @@ const lista = (sons: unknown[], versao = 1) =>
   JSON.stringify({ formato: 'lista-de-sons', versao, sons })
 
 async function salvarTres(page: Page) {
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   for (const nome of ['Metal pipe clang', 'bonk meme', 'FAAAH']) {
     await escolher(page, nome)
     await page.getByRole('button', { name: `Salvar ${nome}` }).click()
@@ -103,7 +103,7 @@ test('sem o arquivo dos tons, tudo fica neutro, e a tela seguinte tenta de novo'
 }) => {
   let pedidos = 0
   await page.route('**/tons-*.bin', (rota) => (pedidos++ ? rota.continue() : rota.abort()))
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await expect(page.locator('.mesa .tom-neutro')).toHaveCount(10)
   await page.getByRole('button', { name: 'Salvar Metal pipe clang' }).click()
   await meusSons(page)
@@ -233,7 +233,7 @@ test('sem espaço para a miniatura, o som fica e a tela avisa', async ({ page })
       guardar.call(this, chave, valor)
     }
   })
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
   await expect(page.locator('.aviso')).toContainText('sem a miniatura')
@@ -250,7 +250,7 @@ test('se o navegador recusar guardar, a tela avisa, e a miniatura vai na lista b
       throw new DOMException('cheio', 'QuotaExceededError')
     }
   })
-  await abrirExemplo(page)
+  await abrirConhecido(page)
   await escolher(page, 'FAAAH')
   await page.getByRole('button', { name: 'Salvar FAAAH' }).click()
   await expect(page.locator('.aviso')).toContainText('O navegador não deixou guardar')
