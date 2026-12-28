@@ -11,9 +11,9 @@ Site que acha os efeitos sonoros usados em um vídeo e diz o nome e a página de
 - Lista dos sons achados no vídeo, na ordem em que tocam, com "Talvez" nos duvidosos.
 - Apertar um som toca só aquele pedaço do vídeo, e a lupa mostra a onda dele de perto, com o nome.
 - O som que se repete três vezes ou mais ocupa uma linha só, e as horas dele ficam na lupa.
-- O que faltou se acha marcando o trecho: o site mostra os cinco sons mais parecidos.
+- O que faltou se acha marcando o trecho: o site mostra até cinco sons mais parecidos.
 - Se nenhum servir, "Pedir para incluir" copia um pedido pronto para mandar a quem cuida do site.
-- Botões para copiar o nome e abrir a página do som.
+- Botão para abrir a página do som e, nos já certos ou confirmados, para copiar o nome e salvar.
 - "Meus sons" guarda no navegador os sons salvos, sem conta, e a lista pode ser baixada e aberta de novo.
 
 Tudo acontece no navegador: o vídeo não sai do computador.
