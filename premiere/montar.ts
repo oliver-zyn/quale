@@ -8,7 +8,7 @@ import { fazerZip } from './zip.ts'
 const AQUI = import.meta.dirname
 const SAIDA = join(AQUI, '..', 'dist-premiere')
 /** Mude a cada zip entregue: ela aparece no motivo de um erro. */
-const VERSAO = '0.1.3'
+const VERSAO = '0.1.4'
 /** O navegador do CEP 12. */
 const ALVO = 'chrome99'
 const ler = (...caminho: string[]) => readFileSync(join(AQUI, ...caminho), 'utf8')
