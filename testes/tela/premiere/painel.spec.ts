@@ -6,8 +6,17 @@ import { abrirPainel, PremiereFalso } from '../../apoio/premiere.ts'
 
 // Sons aos 3, aos 9, aos 16 ("Talvez") e aos 22 s.
 const VIDEO = 'testes/videos/quatro-sons.mp4'
-/** Sem os primeiros 6 s do arquivo, e longe do começo da linha do tempo. */
-const CORTADO: ClipeFalso = { arquivo: VIDEO, inicio: 100, fim: 122, entrada: 6, saida: 28 }
+/**
+ * Sem os primeiros 6 s do arquivo, e longe do começo da linha do tempo. Congelado: os testes que caem no
+ * mesmo processo dividem este objeto, e um que o mudasse deslocaria os marcadores dos outros.
+ */
+const CORTADO: Readonly<ClipeFalso> = Object.freeze({
+  arquivo: VIDEO,
+  inicio: 100,
+  fim: 122,
+  entrada: 6,
+  saida: 28,
+})
 
 const botao = (page: Page, nome: string | RegExp) => page.getByRole('button', { name: nome })
 const recado = (page: Page) => page.getByRole('status')
@@ -108,7 +117,7 @@ test('o clipe que mudou depois da busca vale onde está agora', async ({ page })
   await expect(recado(page)).toHaveText('2 marcadores criados.')
 
   // Andou 2 s, e a pessoa já selecionou outra coisa.
-  Object.assign(premiere.clipes[0]!, { inicio: 102, fim: 124 })
+  premiere.clipes = [{ ...CORTADO, inicio: 102, fim: 124 }]
   premiere.selecao = []
   await botao(page, 'Criar 2 marcadores').click()
   await expect(recado(page)).toContainText(
