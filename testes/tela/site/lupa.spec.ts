@@ -247,24 +247,26 @@ test('vídeo deitado sem sons, no celular: os controles têm a largura da onda',
   expect(regua!.x + regua!.width).toBeCloseTo(faixa!.x + faixa!.width, 0)
 })
 
+/** "Mais" diz quantos sons há para baixo. Num vídeo sem som repetido. */
+const maisContaCerto = (page: Page) =>
+  expect(async () => {
+    // O botão e a lista no mesmo instante, porque ela pode estar andando.
+    const { diz, certo } = await page.locator(SONS).evaluateAll((l) => {
+      const chao = document.querySelector('.rolo')!.getBoundingClientRect().bottom + 8
+      const abaixo = l.filter((b) => b.getBoundingClientRect().bottom > chao).length
+      return { diz: document.querySelector('.mais')?.textContent, certo: `Mais ${abaixo}` }
+    })
+    expect(diz).toBe(certo)
+  }).toPass({ timeout: 5_000 })
+
 test('"Mais" rola a lista, diz quantos faltam e, no fim, deixa o foco no último som', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await abrirConhecido(page, UM_MINUTO)
   const mais = page.locator('.mais')
-  // O botão e a lista no mesmo instante, porque ela pode estar andando.
-  const conta = () =>
-    page.locator(SONS).evaluateAll((l) => {
-      const chao = document.querySelector('.rolo')!.getBoundingClientRect().bottom + 8
-      const abaixo = l.filter((b) => b.getBoundingClientRect().bottom > chao).length
-      return { diz: document.querySelector('.mais')?.textContent, certo: `Mais ${abaixo}` }
-    })
   const rolado = () => page.locator('.rolo').evaluate((el) => el.scrollTop)
-  await expect(async () => {
-    const { diz, certo } = await conta()
-    expect(diz).toBe(certo)
-  }).toPass({ timeout: 5_000 })
+  await maisContaCerto(page)
   const antes = await rolado()
   await mais.click()
   await expect.poll(rolado).toBeGreaterThan(antes + 50)
@@ -325,21 +327,48 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const)
     expect(await ondeParou(page)).toBe(0)
     await expect(page.locator('.item.atual')).toHaveText('0:00 Duck toy sound')
     await expect(page.locator('.item.atual')).toBeInViewport({ ratio: 1 })
-    await expect(page.locator('.mais')).toBeVisible()
+    await maisContaCerto(page)
   })
 
-test('a vez que muda não para a lista que a pessoa está rolando', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await abrirConhecido(page, UM_MINUTO)
-  expect(await ondeParou(page)).toBe(0)
-  // No mesmo instante: a lista mal começou a rolar, e o segundo som está à vista.
-  await page.evaluate(() => {
-    document.querySelector<HTMLElement>('.mais')!.click()
-    document.querySelector<HTMLElement>('[title="Próximo som"]')!.click()
+for (const [como, evento] of [
+  ['pelo "Mais"', null],
+  ['com a roda do mouse', 'wheel'],
+  ['com o dedo', 'touchmove'],
+  ['pelo teclado, com a lista já parada', 'parada'],
+] as const)
+  test(`a vez que muda não para a lista que a pessoa rola ${como}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await abrirConhecido(page, UM_MINUTO)
+    expect(await ondeParou(page)).toBe(0)
+    if (evento === 'parada') {
+      await page.locator(SONS).last().evaluate((b: HTMLElement) => b.click())
+      expect(await ondeParou(page)).toBeGreaterThan(900)
+    }
+    // Sem nenhum quadro no meio: a lista mal saiu do lugar, e o segundo som está à vista.
+    await page.evaluate(
+      async ({ sons, evento }) => {
+        const rolo = document.querySelector('.rolo')!
+        const botoes = document.querySelectorAll<HTMLElement>(sons)
+        const oReactDesenhar = async () => {
+          for (let i = 0; i < 10; i++) await null
+        }
+        if (evento === 'parada') rolo.scrollTo({ top: 0, behavior: 'instant' })
+        // A lista começa a ir sozinha até o último som.
+        else [...botoes].at(-1)!.click()
+        await oReactDesenhar()
+        if (!evento) document.querySelector<HTMLElement>('.mais')!.click()
+        else {
+          if (evento !== 'parada') rolo.dispatchEvent(new Event(evento))
+          rolo.scrollBy({ top: 200, behavior: 'smooth' })
+        }
+        await oReactDesenhar()
+        botoes[1]!.click()
+      },
+      { sons: SONS, evento },
+    )
+    await expect(page.locator('.qual')).toHaveText('2 de 25')
+    expect(await ondeParou(page)).toBeGreaterThan(50)
   })
-  await expect(page.locator('.qual')).toHaveText('2 de 25')
-  expect(await ondeParou(page)).toBeGreaterThan(50)
-})
 
 test('com o dedo na lupa, ela mostra o mesmo pedaço até soltar', async ({ browser }) => {
   const contexto = await browser.newContext({
