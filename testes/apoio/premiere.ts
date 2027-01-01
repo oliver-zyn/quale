@@ -9,9 +9,15 @@ export interface ClipeFalso {
   arquivo: string
   inicio: number
   fim: number
+  /** Como no Premiere: o segundo do arquivo dividido pela velocidade. */
   entrada: number
   saida: number
   velocidade?: number
+  invertido?: boolean
+  /** O que o Premiere diz do item do projeto. O padrão é um arquivo comum. */
+  tipo?: 'sumido' | 'sequencia' | 'multicamera' | 'mesclado' | 'titulo'
+  /** O padrão é os dois, que o Premiere seleciona juntos. */
+  partes?: ('Video' | 'Audio')[]
 }
 
 const TIQUES = 254_016_000_000
@@ -24,14 +30,13 @@ const tempo = (segundos: number): Tempo => {
   return { seconds: tiques / TIQUES, ticks: String(tiques) }
 }
 
-interface Dados {
+export interface MarcadorFalso {
   id: number
   segundo: number
   nome: string
   comentario: string
   cor: number
-  tipo: string
-  link: string
+  link?: string
 }
 
 /** O que o ExtendScript não tem: usar por engano falha no teste, e não na casa da pessoa. */
@@ -51,18 +56,29 @@ const TIRAR = `
 `
 
 /**
- * Um Premiere de mentira que roda o `premiere.jsx` de verdade: um projeto com uma sequência, clipes
- * selecionados, marcadores e a lista do Ctrl+Z, em que cada marcador criado ou apagado é um passo.
+ * Um Premiere de mentira que roda o `premiere.jsx` de verdade: um projeto com uma sequência, clipes na
+ * linha do tempo e marcadores. Como no de verdade (26.0.0), criar e apagar marcadores não entra no
+ * histórico do Ctrl+Z, mudar a cor entra, e o marcador de link já é laranja.
  */
 export class PremiereFalso {
-  marcadores: Dados[] = []
+  /** Troque por `null` para um Premiere sem sequência aberta. */
+  sequencia: string | null = 'sequencia-1'
+  marcadores: MarcadorFalso[] = []
+  /** Os clipes da linha do tempo. */
+  clipes: ClipeFalso[]
   selecao: ClipeFalso[]
   agulha = 0
-  readonly #historico: Dados[][] = []
+  /** O que o Ctrl+Z desfaria antes da última edição da pessoa. */
+  historico: string[] = []
+  /** Pedaços de arquivo que o painel leu. */
+  leituras = 0
+  /** Quantos marcadores ainda aceita criar. */
+  aceita = Infinity
   readonly #contexto
   #proximo = 1
 
   constructor(...selecao: ClipeFalso[]) {
+    this.clipes = selecao
     this.selecao = selecao
     const $ = { version: '4.5.6', global: null as unknown }
     this.#contexto = createContext({
@@ -92,59 +108,82 @@ export class PremiereFalso {
     }
   }
 
-  desfazer() {
-    this.marcadores = this.#historico.pop() ?? this.marcadores
-  }
-
-  #mudar(novos: Dados[]) {
-    this.#historico.push(this.marcadores)
-    this.marcadores = novos
+  /** Um marcador que a pessoa pôs. */
+  marcar(segundo: number, nome: string, comentario = '') {
+    this.marcadores.push({ id: this.#proximo++, segundo, nome, comentario, cor: 0 })
   }
 
   #marcador(id: number) {
     const ver = () => this.marcadores.find((m) => m.id === id)!
-    const por = (muda: Partial<Dados>) => {
-      this.marcadores = this.marcadores.map((m) => (m.id === id ? { ...m, ...muda } : m))
-    }
     return {
       id,
       get name() {
         return ver().nome
       },
       set name(nome: string) {
-        por({ nome })
+        ver().nome = nome
       },
       get comments() {
         return ver().comentario
       },
       set comments(comentario: string) {
-        por({ comentario })
+        ver().comentario = comentario
       },
       get start() {
         return tempo(ver().segundo)
       },
-      get type() {
-        return ver().tipo
+      setColorByIndex: (cor: number) => {
+        ver().cor = cor
+        this.historico.push('cor')
       },
-      guid: String(id),
-      getColorByIndex: () => ver().cor,
-      setColorByIndex: (cor: number) => por({ cor }),
-      setTypeAsWebLink: (link: string) => por({ tipo: 'WebLink', link }),
-      getWebLinkURL: () => ver().link,
+      setTypeAsWebLink: (link: string) => Object.assign(ver(), { link, cor: 3 }),
     }
+  }
+
+  /** A imagem e o som de um clipe são itens separados. */
+  #itens(clipes: ClipeFalso[], parte: 'Video' | 'Audio') {
+    return clipes
+      .filter((c) => (c.partes ?? ['Video', 'Audio']).includes(parte))
+      .map((c) => ({
+        nodeId: `${parte}-${this.clipes.indexOf(c)}`,
+        mediaType: parte,
+        start: tempo(c.inicio),
+        end: tempo(c.fim),
+        inPoint: tempo(c.entrada),
+        outPoint: tempo(c.saida),
+        getSpeed: () => c.velocidade ?? 1,
+        isSpeedReversed: () => (c.invertido ? 1 : 0),
+        projectItem:
+          c.tipo === 'titulo'
+            ? null
+            : {
+                getMediaPath: () => (c.tipo === 'sequencia' ? '' : resolve(c.arquivo)),
+                isOffline: () => c.tipo === 'sumido',
+                isSequence: () => c.tipo === 'sequencia',
+                isMulticamClip: () => c.tipo === 'multicamera',
+                isMergedClip: () => c.tipo === 'mesclado',
+              },
+      }))
+  }
+
+  /** As listas do ExtendScript não são as do JavaScript: têm índice e um total com outro nome. */
+  #trilhas(parte: 'Video' | 'Audio') {
+    const itens = this.#itens(this.clipes, parte)
+    return { numTracks: 1, 0: { clips: { ...itens, numItems: itens.length } } }
   }
 
   #app() {
     const ordem = () => this.marcadores.toSorted((a, b) => a.segundo - b.segundo)
     const markers = {
       createMarker: (segundo: number) => {
+        if (this.aceita-- <= 0) throw new Error('Não deu.')
         const id = this.#proximo++
-        const novo = { id, segundo, nome: '', comentario: '', cor: 0, tipo: 'Comment', link: '' }
-        this.#mudar([...this.marcadores, novo])
+        this.marcadores.push({ id, segundo, nome: '', comentario: '', cor: 0 })
         return this.#marcador(id)
       },
-      deleteMarker: ({ id }: { id: number }) =>
-        this.#mudar(this.marcadores.filter((m) => m.id !== id)),
+      deleteMarker: ({ id }: { id: number }) => {
+        this.marcadores = this.marcadores.filter((m) => m.id !== id)
+      },
       getFirstMarker: () => {
         const [primeiro] = ordem()
         return primeiro && this.#marcador(primeiro.id)
@@ -155,53 +194,55 @@ export class PremiereFalso {
         return seguinte && this.#marcador(seguinte.id)
       },
     }
-    const clipe = (c: ClipeFalso) => ({
-      mediaType: 'Video',
-      start: tempo(c.inicio),
-      end: tempo(c.fim),
-      inPoint: tempo(c.entrada),
-      outPoint: tempo(c.saida),
-      duration: tempo(c.fim - c.inicio),
-      getSpeed: () => c.velocidade ?? 1,
-      isSpeedReversed: () => 0,
-      projectItem: {
-        getMediaPath: () => resolve(c.arquivo),
-        isOffline: () => false,
-        isSequence: () => false,
-        isMulticamClip: () => false,
-        isMergedClip: () => false,
+    const activeSequence = () =>
+      this.sequencia && {
+        sequenceID: this.sequencia,
+        markers,
+        videoTracks: this.#trilhas('Video'),
+        audioTracks: this.#trilhas('Audio'),
+        getSelection: () => [
+          ...this.#itens(this.selecao, 'Video'),
+          ...this.#itens(this.selecao, 'Audio'),
+        ],
+        setPlayerPosition: (tiques: string) => {
+          this.agulha = Number(tiques) / TIQUES
+        },
+      }
+    return {
+      project: {
+        get activeSequence() {
+          return activeSequence()
+        },
       },
-    })
-    const activeSequence = {
-      markers,
-      zeroPoint: '0',
-      getSelection: () => this.selecao.map(clipe),
-      setPlayerPosition: (tiques: string) => {
-        this.agulha = Number(tiques) / TIQUES
-        return true
-      },
-      getPlayerPosition: () => tempo(this.agulha),
-      exportAsMediaDirect: () => true,
     }
-    return { version: '26.0.0', build: '1', path: 'C:/Premiere/', project: { activeSequence } }
   }
 }
 
 declare global {
   interface Window {
-    abertos: unknown[]
+    /** Os endereços que o painel mandou para o navegador da pessoa. */
+    abertos: string[]
     rodarNoPremiere(script: string): Promise<string>
-    tamanhoNoDisco(caminho: string): Promise<number>
+    medirNoDisco(caminho: string): Promise<{ size: number; mtimeMs: number }>
     lerDoDisco(caminho: string, de: number, tamanho: number): Promise<string>
   }
 }
 
 /** Abre o painel pronto, do disco, com o que o CEP dá a ele: o Premiere, o Node e o navegador. */
-export async function abrirPainel(page: Page, pasta: string, premiere: PremiereFalso) {
+export async function abrirPainel(
+  page: Page,
+  premiere: PremiereFalso,
+  /** Para fingir um arquivo enorme. */
+  tamanhoDe: (caminho: string) => number | undefined = () => undefined,
+) {
   const abertos = new Map<string, number>()
   await page.exposeFunction('rodarNoPremiere', (script: string) => premiere.rodar(script))
-  await page.exposeFunction('tamanhoNoDisco', (caminho: string) => statSync(caminho).size)
+  await page.exposeFunction('medirNoDisco', (caminho: string) => {
+    const { size, mtimeMs } = statSync(caminho)
+    return { size: tamanhoDe(caminho) ?? size, mtimeMs }
+  })
   await page.exposeFunction('lerDoDisco', (caminho: string, de: number, tamanho: number) => {
+    premiere.leituras++
     let fd = abertos.get(caminho)
     if (fd === undefined) abertos.set(caminho, (fd = openSync(caminho, 'r')))
     const bytes = Buffer.alloc(tamanho)
@@ -209,7 +250,7 @@ export async function abrirPainel(page: Page, pasta: string, premiere: PremiereF
   })
   page.on('close', () => abertos.forEach((fd) => closeSync(fd)))
   await page.addInitScript(imitarCep)
-  await page.goto(pathToFileURL(resolve(pasta, 'painel.html')).href)
+  await page.goto(pathToFileURL(resolve('dist-premiere/quale-premiere/painel/painel.html')).href)
 }
 
 /** Roda no navegador: não pode usar nada de fora dela. */
@@ -225,14 +266,10 @@ function imitarCep() {
     fs: {
       open: (caminho: string, _: string, ok: Retorno) =>
         responder(
-          window.tamanhoNoDisco(caminho).then(() => caminhos.push(caminho) - 1),
+          window.medirNoDisco(caminho).then(() => caminhos.push(caminho) - 1),
           ok,
         ),
-      fstat: (fd: number, ok: Retorno) =>
-        responder(
-          window.tamanhoNoDisco(caminhos[fd]!).then((size) => ({ size })),
-          ok,
-        ),
+      fstat: (fd: number, ok: Retorno) => responder(window.medirNoDisco(caminhos[fd]!), ok),
       read: (fd: number, para: Uint8Array, em: number, n: number, onde: number, ok: Retorno) =>
         responder(
           window.lerDoDisco(caminhos[fd]!, onde, n).then((b64) => {
@@ -243,17 +280,7 @@ function imitarCep() {
           ok,
         ),
       close: (_: number, ok: Retorno) => ok(null),
-      readFileSync: (caminho: string) => {
-        const guardado = localStorage.getItem(caminho)
-        if (guardado === null) throw new Error('Não existe.')
-        return guardado
-      },
-      writeFileSync: (caminho: string, dados: string) => localStorage.setItem(caminho, dados),
-      statSync: () => ({ size: 5000 }),
-      unlinkSync: () => {},
     },
-    os: { tmpdir: () => 'C:\\Temp' },
-    process: { versions: { node: '17.7.1' } },
   }
   const exigir = (nome: string) => modulos[nome]
   window.abertos = []
@@ -261,13 +288,12 @@ function imitarCep() {
     __adobe_cep__: {
       evalScript: (script: string, ok: (r: string) => void) =>
         void window.rodarNoPremiere(script).then(ok),
-      getCurrentApiVersion: () => '{"major":12}',
     },
     cep: { util: { openURLInDefaultBrowser: (endereco: string) => window.abertos.push(endereco) } },
     cep_node: { require: exigir },
     // Com o Node ligado, a página ganha os globais dele, e uma biblioteca pode achar que está no Node.
     require: exigir,
-    process: modulos.process,
+    process: { versions: { node: '17.7.1' } },
     module: { exports: {} },
     exports: {},
     global: window,

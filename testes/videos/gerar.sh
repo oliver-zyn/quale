@@ -50,3 +50,11 @@ f -f lavfi -i "$imagem" -itsoffset 2 -f lavfi -i "$apito" "${h264[@]}" -c:a aac 
 # O áudio inventado dos testes da busca, com os sons do catálogo de mentira.
 node ../unidade/busca/escrever-sintetico.ts | ffmpeg -v error -y -f lavfi -i "color=0x204060:s=64x112:r=5:d=40" \
   -f f32le -ar 22050 -ac 1 -i - "${h264[@]}" -c:a aac -ar 44100 -b:a 96k sintetico.mp4
+# Para o painel do Premiere, com sons do catálogo de verdade: três claros, aos 3, aos 9 e aos 22 s, e um
+# quase coberto pelo ruído, aos 16 s, que a busca acha com "Talvez".
+sons=../../src/abertura/sons
+f -f lavfi -i "color=0x204060:s=64x112:r=5:d=30" -i $sons/air-horn.mp3 -i $sons/cha-ching-register.mp3 \
+  -i $sons/dun-dun-dun.mp3 -i $sons/sad-trombone.mp3 -filter_complex "anoisesrc=a=0.1:c=pink:d=30:seed=7[r];
+    [1]adelay=3000:all=1[a];[2]adelay=9000:all=1[b];[3]volume=0.15,adelay=16000:all=1[c];[4]adelay=22000:all=1[d];
+    [r][a][b][c][d]amix=5:normalize=0[som]" \
+  -map 0 -map "[som]" "${h264[@]}" -c:a aac -ar 44100 -ac 1 -b:a 64k -t 30 quatro-sons.mp4

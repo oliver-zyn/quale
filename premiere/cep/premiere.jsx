@@ -1,6 +1,11 @@
 // Roda dentro do Premiere, em ExtendScript: JavaScript de 1999, sem JSON, sem let nem const e sem as
 // funcoes novas de lista. Este arquivo fica so com ASCII; os acentos chegam nos pedidos, escapados.
 $.global.quale = (function () {
+  /** Segundos. */
+  var MESMO_INSTANTE = 0.001
+  /** Mais itens do que isto nunca sao um clipe so. */
+  var MAXIMO_DE_ITENS = 40
+
   function texto(s) {
     return (
       '"' +
@@ -27,161 +32,140 @@ $.global.quale = (function () {
     return texto(v)
   }
 
-  /** O valor, ou a mensagem do erro: a prova quer saber qual funcao falhou, e seguir. */
-  function tentar(ler) {
-    try {
-      return ler()
-    } catch (e) {
-      return 'erro: ' + e
+  function recusar(motivo) {
+    throw new Error('QUALE:' + motivo)
+  }
+  /** A sequencia aberta. Com `id`, tem de ser aquela. */
+  function sequencia(id) {
+    if (!app.project) recusar('sem-projeto')
+    var seq = app.project.activeSequence
+    if (!seq) recusar('sem-sequencia')
+    if (id && seq.sequenceID !== id) recusar('outra-sequencia')
+    return seq
+  }
+
+  function origem(p) {
+    if (!p) return 'sem-arquivo'
+    if (p.isSequence()) return 'sequencia'
+    if (p.isMulticamClip() || p.isMergedClip()) return 'composto'
+    return p.isOffline() || !p.getMediaPath() ? 'sem-arquivo' : 'arquivo'
+  }
+  function descrever(item) {
+    var de = origem(item.projectItem)
+    return {
+      id: item.nodeId,
+      som: item.mediaType === 'Audio',
+      origem: de,
+      caminho: de === 'arquivo' ? item.projectItem.getMediaPath() : '',
+      inicio: item.start.seconds,
+      fim: item.end.seconds,
+      entrada: item.inPoint.seconds,
+      saida: item.outPoint.seconds,
+      velocidade: item.getSpeed(),
+      invertido: !!item.isSpeedReversed()
     }
   }
-  function sequencia() {
-    if (!app.project) throw new Error('SEM_PROJETO')
-    if (!app.project.activeSequence) throw new Error('SEM_SEQUENCIA')
-    return app.project.activeSequence
-  }
-  function cada(seq, fazer) {
-    var m = seq.markers.getFirstMarker()
+
+  function marcadores(seq) {
     var todos = []
-    var i
+    var m = seq.markers.getFirstMarker()
     while (m) {
       todos.push(m)
       m = seq.markers.getNextMarker(m)
     }
-    for (i = 0; i < todos.length; i++) fazer(todos[i])
-  }
-  function comeca(nome, com) {
-    return String(nome).substr(0, com.length) === com
+    return todos
   }
 
   var funcoes = {
-    versao: function () {
-      return { versao: app.version, build: app.build, extendscript: $.version }
+    selecionados: function () {
+      var seq = sequencia()
+      var selecao = seq.getSelection()
+      var itens = []
+      var i
+      for (i = 0; selecao && i < selecao.length && i < MAXIMO_DE_ITENS; i++) {
+        itens.push(descrever(selecao[i]))
+      }
+      return { sequencia: seq.sequenceID, itens: itens }
     },
 
-    clipe: function () {
-      var selecao = sequencia().getSelection()
-      var r = { quantos: selecao ? selecao.length : 0, itens: [], zero: sequencia().zeroPoint }
-      var i
-      function numeros(item) {
-        return {
-          midia: tentar(function () {
-            return item.mediaType
-          }),
-          inicio: tentar(function () {
-            return item.start.seconds
-          }),
-          fim: tentar(function () {
-            return item.end.seconds
-          }),
-          entrada: tentar(function () {
-            return item.inPoint.seconds
-          }),
-          saida: tentar(function () {
-            return item.outPoint.seconds
-          }),
-          duracao: tentar(function () {
-            return item.duration.seconds
-          }),
-          velocidade: tentar(function () {
-            return item.getSpeed()
-          }),
-          invertido: tentar(function () {
-            return item.isSpeedReversed()
-          })
+    deNovo: function (p) {
+      var seq = sequencia(p.sequencia)
+      var procurados = ' ' + p.ids.join(' ') + ' '
+      var itens = []
+      function olhar(trilhas) {
+        var i, j, clipes
+        for (i = 0; i < trilhas.numTracks; i++) {
+          clipes = trilhas[i].clips
+          for (j = 0; j < clipes.numItems; j++) {
+            if (procurados.indexOf(' ' + clipes[j].nodeId + ' ') >= 0) {
+              itens.push(descrever(clipes[j]))
+            }
+          }
         }
       }
-      for (i = 0; i < r.quantos && i < 4; i++) r.itens.push(numeros(selecao[i]))
-      if (r.quantos) {
-        var p = selecao[0].projectItem
-        r.caminho = tentar(function () {
-          return p.getMediaPath()
+      olhar(seq.videoTracks)
+      olhar(seq.audioTracks)
+      return { sequencia: seq.sequenceID, itens: itens }
+    },
+
+    marcadores: function (p) {
+      var todos = marcadores(sequencia(p.sequencia))
+      var r = []
+      var i
+      for (i = 0; i < todos.length; i++) {
+        r.push({
+          segundo: todos[i].start.seconds,
+          nome: todos[i].name,
+          comentario: todos[i].comments
         })
-        r.item = {
-          semArquivo: tentar(function () {
-            return p.isOffline()
-          }),
-          sequencia: tentar(function () {
-            return p.isSequence()
-          }),
-          multicamera: tentar(function () {
-            return p.isMulticamClip()
-          }),
-          mesclado: tentar(function () {
-            return p.isMergedClip()
-          })
-        }
       }
       return r
     },
 
     criar: function (p) {
-      var seq = sequencia()
-      var erros = []
-      var i
-      function criar(d) {
-        var m = seq.markers.createMarker(d.segundo)
-        m.name = d.nome
-        m.comments = d.comentario
-        if (d.cor !== undefined) m.setColorByIndex(d.cor)
-        if (d.link) m.setTypeAsWebLink(d.link, '')
-      }
-      for (i = 0; i < p.lista.length; i++) {
+      var markers = sequencia(p.sequencia).markers
+      var criados = 0
+      var i, m
+      for (i = 0; i < p.novos.length; i++) {
+        m = null
         try {
-          criar(p.lista[i])
+          m = markers.createMarker(p.novos[i].segundo)
+          m.name = p.novos[i].nome
+          m.comments = p.novos[i].comentario
+          // O marcador de link ja nasce laranja. Mudar a cor de um comum entraria no Ctrl+Z da pessoa.
+          if (p.novos[i].talvez) m.setTypeAsWebLink(p.novos[i].pagina, '')
+          criados++
         } catch (e) {
-          erros.push(p.lista[i].nome + ': ' + e)
+          if (m) markers.deleteMarker(m)
         }
       }
-      return { erros: erros }
-    },
-
-    marcadores: function (p) {
-      var r = []
-      cada(sequencia(), function (m) {
-        if (!comeca(m.name, p.comeco) && !comeca(m.comments, p.comentario)) return
-        r.push({
-          nome: m.name,
-          segundo: m.start.seconds,
-          tipo: m.type,
-          cor: tentar(function () {
-            return m.getColorByIndex()
-          }),
-          comentario: m.comments,
-          link: tentar(function () {
-            return m.getWebLinkURL()
-          }),
-          guid: tentar(function () {
-            return m.guid
-          })
-        })
-      })
-      return r
+      return criados
     },
 
     apagar: function (p) {
-      var seq = sequencia()
-      var n = 0
-      cada(seq, function (m) {
-        if (!comeca(m.name, p.comeco)) return
-        seq.markers.deleteMarker(m)
-        n++
-      })
-      return n
+      var markers = sequencia(p.sequencia).markers
+      var todos = marcadores({ markers: markers })
+      var apagados = 0
+      var i, j, q
+      for (i = 0; i < p.quais.length; i++) {
+        q = p.quais[i]
+        for (j = 0; j < todos.length; j++) {
+          if (!todos[j] || todos[j].name !== q.nome || todos[j].comments !== q.comentario) continue
+          if (Math.abs(todos[j].start.seconds - q.segundo) > MESMO_INSTANTE) continue
+          markers.deleteMarker(todos[j])
+          todos[j] = null
+          apagados++
+          break
+        }
+      }
+      return apagados
     },
 
     irPara: function (p) {
       var t = new Time()
       t.seconds = p.segundo
-      var ok = sequencia().setPlayerPosition(t.ticks)
-      return { ok: ok, onde: sequencia().getPlayerPosition().seconds }
-    },
-
-    /** So existe se o navegador do painel nao abrir AAC. Trava o Premiere ate acabar. */
-    exportar: function (p) {
-      var modelo = new File(new File(app.path).fsName + '/Settings/EncoderPresets/Wave48mono16.epr')
-      if (!modelo.exists) throw new Error('SEM_MODELO')
-      return String(sequencia().exportAsMediaDirect(p.saida, modelo.fsName, 0))
+      sequencia(p.sequencia).setPlayerPosition(t.ticks)
+      return true
     }
   }
 

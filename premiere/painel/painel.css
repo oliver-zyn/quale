@@ -1,0 +1,129 @@
+/* O painel divide a janela com o Premiere: as letras e os botões são menores do que os do site. */
+:root {
+  --texto: 14px;
+  --texto-menor: 12px;
+  --texto-marca: 20px;
+  --margem: 14px;
+  --alt-controle: 34px;
+  --icone: 17px;
+  --raio-do-botao: 17px;
+  --larg-hora: 52px;
+  --alt-do-andamento: 6px;
+  --caixa: 16px;
+}
+html,
+body,
+#app {
+  height: 100%;
+}
+#app {
+  min-height: 0;
+}
+header,
+footer {
+  flex: none;
+  display: grid;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--margem);
+}
+footer {
+  gap: var(--esp-2);
+  border-top: var(--traco-fino) solid var(--cor-divisa);
+}
+main {
+  overflow: hidden auto;
+}
+.marca {
+  min-height: 0;
+  line-height: 1.2;
+}
+.bt {
+  white-space: normal;
+}
+
+.andamento {
+  display: grid;
+  gap: var(--esp-2);
+}
+progress {
+  appearance: none;
+  width: 100%;
+  height: var(--alt-do-andamento);
+  border: 0;
+}
+progress::-webkit-progress-bar {
+  border-radius: var(--alt-do-andamento);
+  background: var(--cor-controle);
+}
+progress::-webkit-progress-value {
+  border-radius: var(--alt-do-andamento);
+  background: var(--cor-destaque);
+}
+
+.resumo,
+.cuidado {
+  padding: var(--esp-2) var(--margem);
+}
+.som {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--esp-2) 0 var(--margem);
+  border-top: var(--traco-fino) solid var(--cor-divisa);
+}
+.marca-do-som {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--alt-controle);
+  padding-right: var(--esp-1);
+  cursor: pointer;
+}
+.marca-do-som input {
+  width: var(--caixa);
+  height: var(--caixa);
+  margin: 0;
+  accent-color: var(--cor-destaque);
+  cursor: pointer;
+}
+.ir {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  padding: var(--esp-2);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.ir:hover {
+  background: var(--cor-superficie);
+}
+.ir .hora {
+  flex: none;
+  min-width: var(--larg-hora);
+}
+.ir .nome {
+  min-width: 0;
+  font-weight: var(--peso-item);
+}
+/* Para dentro: a lista que rola cortaria o contorno. */
+main :focus-visible {
+  outline-offset: calc(var(--traco-forte) * -1);
+}
+
+.recado:empty {
+  display: none;
+}
+.recado {
+  color: var(--cor-texto);
+}
+.recado.erro {
+  padding-left: var(--esp-2);
+  border-left: var(--traco-forte) solid var(--cor-destaque);
+}
+.nota {
+  font-size: var(--texto-menor);
+}

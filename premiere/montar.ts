@@ -1,9 +1,12 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import react from '@vitejs/plugin-react'
 import { build, type Plugin } from 'vite'
+import { textoDasLicencas } from '../licencas.ts'
+import { fazerZip } from './zip.ts'
 
 const AQUI = import.meta.dirname
-const SAIDA = join(AQUI, '..', 'dist-premiere', 'prova')
+const SAIDA = join(AQUI, '..', 'dist-premiere')
 /** O navegador do CEP 12. */
 const ALVO = 'chrome99'
 const ler = (...caminho: string[]) => readFileSync(join(AQUI, ...caminho), 'utf8')
@@ -42,13 +45,15 @@ const comRemendos = (): Plugin => ({
   },
 })
 
-async function juntar(entrada: string): Promise<string> {
+async function juntar(entrada: string) {
   const r = await build({
     configFile: false,
     root: AQUI,
     logLevel: 'warn',
     publicDir: false,
-    plugins: [tudoDentro()],
+    plugins: [react(), tudoDentro()],
+    // Sem isto, o React viria na versão de desenvolvimento: o painel tem o `process` do Node.
+    define: { 'process.env.NODE_ENV': '"production"' },
     worker: { format: 'iife', plugins: () => [comRemendos()] },
     build: {
       write: false,
@@ -58,10 +63,11 @@ async function juntar(entrada: string): Promise<string> {
     },
   })
   const saidas = [r].flat().flatMap((s) => ('output' in s ? s.output : []))
-  const [unica] = saidas
-  if (saidas.length !== 1 || unica?.type !== 'chunk')
-    throw new Error(`${entrada} devia virar um arquivo só: ${saidas.map((s) => s.fileName)}`)
-  return unica.code
+  const programa = saidas.find((s) => s.type === 'chunk')
+  const estilo = saidas.find((s) => s.type === 'asset')
+  if (saidas.length !== 2 || !programa || !estilo?.fileName.endsWith('.css'))
+    throw new Error(`Devia sair um programa e um estilo: ${saidas.map((s) => s.fileName)}`)
+  return { programa: programa.code, estilo: String(estilo.source) }
 }
 
 // Nenhum endereço de fora: nem por engano o painel consegue mandar o vídeo para algum lugar. Os Web
@@ -72,35 +78,47 @@ const POLITICA = [
   'connect-src data: blob:',
   'worker-src blob:',
   "style-src 'unsafe-inline'",
+  'font-src data:',
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ')
 
-const DADOS = { ID: 'com.oliverzyn.quale.prova', NOME: 'Prova do Qualé', VERSAO: '0.1.0' }
+const { version: VERSAO } = JSON.parse(ler('..', 'package.json')) as { version: string }
+const DADOS = { ID: 'com.oliverzyn.quale', NOME: 'Qualé', VERSAO }
 const preencher = (modelo: string) =>
   Object.entries(DADOS).reduce((s, [nome, valor]) => s.replaceAll(`%${nome}%`, valor), modelo)
-/** O cmd do Windows só lê direito com as linhas do Windows. */
+/** O cmd só lê direito com as linhas do Windows, e o Bloco de Notas antigo também. */
 const doWindows = (texto: string) => texto.replace(/\r?\n/g, '\r\n')
+/** O Bloco de Notas antigo só reconhece os acentos com a marca do começo. */
+const paraLer = (texto: string) => `\ufeff${doWindows(texto)}`
 
-const codigo = (await juntar('prova/painel.ts')).replaceAll('</script', '<\\/script')
-const html = ler('prova', 'painel.html')
+const { programa, estilo } = await juntar('painel/index.tsx')
+const html = ler('painel', 'painel.html')
   .replace(
     '<meta charset="utf-8" />',
     (meta) => `${meta}\n    <meta http-equiv="Content-Security-Policy" content="${POLITICA}" />`,
   )
-  .replace('<!--MOTOR-->', () => `<script>${codigo}</script>`)
+  .replace('<!--ESTILO-->', () => `<style>${estilo}</style>`)
+  .replace(
+    '<!--PROGRAMA-->',
+    () => `<script>${programa.replaceAll('</script', '<\\/script')}</script>`,
+  )
 
 const arquivos = {
+  'COMO-INSTALAR.txt': paraLer(ler('COMO-INSTALAR.txt')),
   'instalar.cmd': doWindows(preencher(ler('cep', 'instalar.cmd'))),
   'tirar.cmd': doWindows(preencher(ler('cep', 'tirar.cmd'))),
   'painel/CSXS/manifest.xml': preencher(ler('cep', 'manifest.xml')),
   'painel/painel.html': html,
+  'painel/icone.png': readFileSync(join(AQUI, 'icones', 'icone.png')),
+  'painel/licencas.txt': paraLer(textoDasLicencas('painel')),
 }
 rmSync(SAIDA, { recursive: true, force: true })
 for (const [caminho, conteudo] of Object.entries(arquivos)) {
-  const destino = join(SAIDA, caminho)
+  const destino = join(SAIDA, 'quale-premiere', caminho)
   mkdirSync(dirname(destino), { recursive: true })
   writeFileSync(destino, conteudo)
 }
-cpSync(join(AQUI, 'icones', 'icone.png'), join(SAIDA, 'painel', 'icone.png'))
-console.log(`${SAIDA}: painel de ${(html.length / 1024).toFixed(0)} KB`)
+const zip = fazerZip(arquivos)
+writeFileSync(join(SAIDA, 'quale-premiere.zip'), zip)
+console.log(`dist-premiere/quale-premiere.zip: ${(zip.length / 1024).toFixed(0)} KB`)
