@@ -10,13 +10,16 @@ npm run dev        # abre em http://localhost:5173
 npm run build      # gera o site em dist/
 npm run tipos      # checagem de tipos
 npm test           # testes de unidade
-npm run test:tela  # testes no Chrome sem janela (rode o build antes)
+npm run premiere   # gera o painel do Premiere em dist-premiere/
+npm run test:tela  # testes no Chrome sem janela (rode o build e o premiere antes)
 npm run wasm       # recompila src/busca/wasm/casar.as.ts (só depois de mexer nele)
 ```
 
 ## Testes
 
 Os de unidade ficam em `testes/unidade/` e rodam no Vitest. Os de tela ficam em `testes/tela/` e rodam no Playwright, que sobe sozinho o site pronto na porta 3297 e o servidor de desenvolvimento na 4297.
+
+O painel do Premiere é testado sem o Premiere: `testes/apoio/premiere.ts` imita as funções da Adobe e roda o `premiere.jsx` de verdade. Os testes do instalador usam um registro de mentira e só rodam no Windows.
 
 `testes/apoio/casos.ts` tem vídeos de sons conhecidos, para testar as telas: o teste troca o Web Worker da busca na rede. Os vídeos de teste ficam em `testes/videos/` e são refeitos por `gerar.sh`, que precisa do ffmpeg.
 
@@ -31,8 +34,30 @@ Os de unidade ficam em `testes/unidade/` e rodam no Vitest. Os de tela ficam em 
 | `src/telas/` e `src/pecas/` | As telas e as peças delas: a lupa, a lista, os botões |
 | `src/estilo/tokens.css` | Todas as cores e medidas |
 | `src/site.ts` | O nome, a descrição e o endereço do site |
+| `premiere/` | O [painel do Premiere](#o-painel-do-premiere) |
 | `testes/apoio/casos.ts` | Vídeos de sons conhecidos, para testar as telas |
 | `testes/videos/` | Vídeos de teste |
+
+## O painel do Premiere
+
+`premiere/` usa a busca e a leitura de áudio do site. Só `premiere/cep/` conhece o Premiere; o resto fala com ele por `premiere/adobe.ts`. A Adobe pretende aposentar este formato, o CEP, até o fim de 2029: a troca pelo seguinte, o UXP, é escrever outra pasta como `cep/` e outro empacotador.
+
+| Arquivo | O que tem |
+| --- | --- |
+| `cep/premiere.jsx` | Roda dentro do Premiere, em ExtendScript (JavaScript de 1999, só com ASCII) |
+| `cep/cep.ts` | Chama o `premiere.jsx`, lê o arquivo do clipe pelo Node e abre a página no navegador |
+| `tempo.ts` | Do segundo do arquivo ao da linha do tempo: corte, posição e velocidade |
+| `marcadores.ts` | O que já foi marcado, o que falta e quais marcadores são do Qualé |
+| `remendos.ts` | O que a busca usa e o navegador do CEP 12 (Chromium 99) não tem |
+| `painel/` | A tela |
+| `montar.ts` | Junta tudo em uma página sem nenhum pedido de rede e faz o zip |
+| `COMO-INSTALAR.txt` | O guia que vai no zip |
+
+Medido no Premiere 26.0.0, e não documentado:
+
+- A entrada e a saída de um clipe acelerado vêm no tempo da linha, já divididas pela velocidade. Invertido é recusado; abaixo de 100% não foi medido, e o painel avisa.
+- Criar e apagar marcadores não entra no Ctrl+Z, mas `setColorByIndex` entra. Por isso o "Talvez" é um marcador de link, que já nasce laranja.
+- O marcador do Qualé é reconhecido pelo comentário. Se a pessoa muda o nome ou o comentário, ele passa a ser dela.
 
 ## Os sons da abertura
 

@@ -1,0 +1,53 @@
+QUALÉ NO PREMIERE
+
+Acha os efeitos sonoros do clipe selecionado na linha do tempo e cria um
+marcador em cada um. O vídeo não sai do seu computador.
+
+Precisa do Windows e do Premiere Pro 2025 (25.0) ou mais novo.
+
+
+INSTALAR
+
+1. Extraia o zip: botão direito nele > Extrair tudo. Não rode de dentro dele.
+2. Feche o Premiere.
+3. Dê dois cliques em instalar.cmd. Se o Windows mostrar um aviso azul, aperte
+   "Mais informações" e depois "Executar assim mesmo": ele aparece com
+   programas baixados que não têm assinatura.
+4. Abra o Premiere e vá em Janela > Extensões > Qualé.
+
+Para atualizar, faça o mesmo com o zip novo.
+
+
+USAR
+
+1. Selecione um clipe na linha do tempo e aperte "Procurar sons".
+2. Confira a lista. Os sons certos já vêm marcados. Os que têm "Talvez" são
+   parecidos, mas podem não ser aquele: aperte o nome para levar a agulha até
+   o som, ouça e marque se for.
+3. Aperte "Criar marcadores". Os de "Talvez" ficam laranja, e a página do som
+   fica no comentário do marcador.
+
+O Ctrl+Z não tira os marcadores e desfaz a sua última edição. Para tirar todos
+de uma vez, use o botão "Tirar os marcadores do Qualé". Ele só tira os que o
+painel criou e que ninguém mudou: os seus ficam.
+
+Se você mover ou cortar o clipe depois, tire os marcadores e crie de novo.
+
+Limites: arquivos MP4, MOV ou WebM de até 30 minutos e 2 GB. Vale o arquivo
+inteiro, mesmo que o clipe use só um pedaço dele. Clipe invertido não serve, e
+em clipe com a velocidade mudando no meio os marcadores saem do lugar.
+
+
+TIRAR DO PREMIERE
+
+Feche o Premiere e dê dois cliques em tirar.cmd. Os marcadores que já estão
+nos projetos continuam lá.
+
+
+O QUE O INSTALADOR MUDA
+
+- Copia a pasta "painel" para %APPDATA%\Adobe\CEP\extensions.
+- Liga o PlayerDebugMode da Adobe no seu usuário do Windows, sem o qual o
+  Premiere não abre painéis sem assinatura.
+
+O tirar.cmd desfaz as duas coisas.

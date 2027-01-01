@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { textoDasLicencas } from './licencas.ts'
 import { LICENCA, MUDANCAS, SONS_DA_ABERTURA } from './src/abertura/sons.ts'
 import { DESCRICAO, ENDERECO, NOME } from './src/site.ts'
 
@@ -51,23 +52,6 @@ const politica: Plugin = {
   ],
 }
 
-// O que vai no site pronto e pede que a licença o acompanhe.
-const LICENCAS = [
-  [
-    'Familjen Grotesk',
-    'https://github.com/Familjen-Sthlm/Familjen-Grotesk',
-    'src/fontes/OFL.txt',
-  ],
-  ['Mediabunny', 'https://github.com/Vanilagy/mediabunny', 'node_modules/mediabunny/LICENSE'],
-  ['React', 'https://github.com/facebook/react', 'node_modules/react/LICENSE'],
-] as const
-
-const CATALOGO = `Catálogo de sons
-Os nomes e os endereços são das páginas de https://www.myinstants.com e https://soundbible.com, onde
-cada som pode ser ouvido. Desses sons o site leva só medidas do espectro, e não o áudio. Os sons são
-de quem os fez.
-`
-
 const ABERTURA = `Sons da abertura
 Gravações do SoundBible, as únicas que o site leva. ${MUDANCAS}
 Licença de todas: ${LICENCA.nome}, ${LICENCA.endereco}
@@ -79,14 +63,10 @@ const licencas: Plugin = {
   name: 'licencas',
   apply: 'build',
   generateBundle() {
-    const partes = LICENCAS.map(
-      ([nome, codigo, licenca]) =>
-        `${nome}\nCódigo-fonte: ${codigo}\n\n${readFileSync(licenca, 'utf8').trim()}\n`,
-    )
     this.emitFile({
       type: 'asset',
       fileName: 'licencas.txt',
-      source: [...partes, ABERTURA, CATALOGO].join(`\n${'='.repeat(72)}\n\n`),
+      source: textoDasLicencas('site', ABERTURA),
     })
   },
 }

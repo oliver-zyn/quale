@@ -1,4 +1,5 @@
 import { lerAudio } from './leitura.ts'
+import { LIMITE_GB, LIMITE_MINUTOS } from './limites.ts'
 import type { Medidas } from './medidas.ts'
 import type { Midia } from './midia.ts'
 import { ALTURA, fazerMiniatura, LARGURA } from './miniatura.ts'
@@ -7,8 +8,6 @@ import { ErroDeVideo } from './recusa.ts'
 import { Tocador } from './tocador.ts'
 import { seguirVolume } from './volume.ts'
 
-export const LIMITE_GB = 2
-export const LIMITE_MINUTOS = 30
 const EXTENSOES = /\.(mp4|m4v|mov|webm)$/i
 export const ACEITOS = 'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm'
 

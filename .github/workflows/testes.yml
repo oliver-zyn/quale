@@ -31,6 +31,7 @@ jobs:
       - run: npm run tipos
       - run: npm test
       - run: npm run build
+      - run: npm run premiere
       # O Chrome já vem na máquina do Actions.
       - run: npm run test:tela -- --shard=${{ matrix.parte }}/3
       - uses: actions/upload-artifact@v7
@@ -39,6 +40,19 @@ jobs:
           name: falhas-${{ matrix.parte }}
           path: test-results/
           retention-days: 7
+
+  # O instalar.cmd e o tirar.cmd do painel do Premiere só rodam no Windows.
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run testes/unidade/premiere
 
   # As regras do sws.toml e do Dockerfile só aparecem com o contêiner no ar.
   imagem:
