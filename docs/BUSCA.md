@@ -13,6 +13,8 @@ Trocar o catálogo é trocar o arquivo, desde que ele seja feito com os mesmos p
 - Vídeos de até 2 GB e 30 minutos, em MP4, MOV ou WebM.
 - No navegador que não tem `AudioDecoder`, ou que não lê aos poucos o tipo de áudio do arquivo, o limite é de 500 MB e 5 minutos: o arquivo e o áudio inteiros passam pela memória.
 
+- No [painel do Premiere](DESENVOLVIMENTO.md#o-painel-do-premiere), 2 GB e 30 minutos contam o arquivo inteiro, mesmo que o clipe use só um pedaço: a nota compara cada som com o resto do vídeo, e um pedaço curto teria pouco resto. Os outros clipes do mesmo arquivo respondem na hora.
+
 Os números estão em [`src/midia/video.ts`](../src/midia/video.ts) e [`src/midia/leitura.ts`](../src/midia/leitura.ts).
 
 ## O que o site pode pedir
