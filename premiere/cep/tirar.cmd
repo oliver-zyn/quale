@@ -1,10 +1,14 @@
 @echo off
-rem Tira o painel "%NOME%" do Premiere e devolve o PlayerDebugMode ao que era antes dele.
+rem Tira o painel "%NOME%" do Premiere.
+rem Devolve o PlayerDebugMode ao que era, a não ser que outro painel ainda precise dele.
 rem Não mexe em nenhum outro painel nem nos seus projetos.
 setlocal
 chcp 65001 >nul
 set "REG=reg"
-set "DESTINO=%APPDATA%\Adobe\CEP\extensions\%ID%"
+set "EXTENSOES=%APPDATA%\Adobe\CEP\extensions"
+set "DO_SISTEMA=%CommonProgramFiles%\Adobe\CEP\extensions"
+set "DO_SISTEMA_32=%CommonProgramFiles(x86)%\Adobe\CEP\extensions"
+set "DESTINO=%EXTENSOES%\%ID%"
 set "ANTES=%DESTINO%\antes.txt"
 set "VELHO=%APPDATA%\Adobe\CEP\%ID%.saindo"
 set "CHAVE=HKCU\Software\Adobe\CSXS.12"
@@ -25,6 +29,16 @@ if exist "%DESTINO%" (
   goto fim
 )
 if not defined ESTADO goto apagar
+
+rem Painel sem assinatura (sem META-INF\signatures.xml) só abre com o PlayerDebugMode ligado.
+set "OUTRO="
+for /d %%d in ("%EXTENSOES%\*") do if not exist "%%d\META-INF\signatures.xml" set "OUTRO=%%~nxd"
+for /d %%d in ("%DO_SISTEMA%\*") do if not exist "%%d\META-INF\signatures.xml" set "OUTRO=%%~nxd"
+for /d %%d in ("%DO_SISTEMA_32%\*") do if not exist "%%d\META-INF\signatures.xml" set "OUTRO=%%~nxd"
+if defined OUTRO (
+  echo O PlayerDebugMode continua ligado: outro painel precisa dele.
+  goto apagar
+)
 if "%ESTADO%"=="SEM_CHAVE" goto sem_valor
 if "%ESTADO%"=="SEM_VALOR" goto sem_valor
 for /f "tokens=1,*" %%a in ("%ESTADO%") do (
