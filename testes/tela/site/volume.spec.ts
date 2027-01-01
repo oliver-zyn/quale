@@ -95,6 +95,8 @@ async function abrirComMedidor(page: Page) {
 test('o volume muda o som do vídeo, do som escolhido e do trecho, e fica ao recarregar', async ({
   page,
 }) => {
+  // Abre o vídeo duas vezes.
+  test.slow()
   await medirSaida(page)
   await abrirComMedidor(page)
   const tocar = page.getByRole('button', { name: 'Tocar', exact: true })
