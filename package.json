@@ -13,7 +13,8 @@
     "tipos": "tsc --noEmit",
     "test": "vitest run",
     "test:tela": "playwright test",
-    "wasm": "node src/busca/wasm/compilar.mjs"
+    "wasm": "node src/busca/wasm/compilar.mjs",
+    "premiere": "node premiere/montar.ts"
   },
   "dependencies": {
     "mediabunny": "^1.66.8",

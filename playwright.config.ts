@@ -22,6 +22,8 @@ export default defineConfig({
   projects: [
     { name: 'site', testMatch: /site\/.*\.spec\.ts/, use: { baseURL: SITE } },
     { name: 'modulos', testMatch: /modulos\/.*\.spec\.ts/, use: { baseURL: MODULOS } },
+    // Abre o painel pronto do disco, sem servidor: rode `npm run premiere` antes.
+    { name: 'premiere', testMatch: /tela[\\/]premiere[\\/].*\.spec\.ts/ },
   ],
   webServer: [
     { command: 'npx vite preview --port 3297 --strictPort', url: SITE },

@@ -3,6 +3,8 @@
 .github
 node_modules
 dist
+dist-premiere
+premiere
 build
 coverage
 testes
