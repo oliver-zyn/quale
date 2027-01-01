@@ -42,6 +42,14 @@ describe('o clipe selecionado', () => {
     // Dois pedaços seguidos do mesmo arquivo continuam sendo dois.
     const seguinte = som({ id: 'b', inicio: 120, fim: 130, entrada: 25, saida: 35 })
     expect(() => com(som(), seguinte)).toThrow('varios-clipes')
+    // O segundo sem o som dele.
+    const soImagem = item({ id: 'w', inicio: 120, fim: 130, entrada: 25, saida: 35 })
+    expect(() => com(item(), som(), soImagem)).toThrow('varios-clipes')
+  })
+
+  test('a imagem e o som têm de andar juntos', () => {
+    for (const muda of [{ velocidade: 2 }, { invertido: true }, { entrada: 8, saida: 28 }])
+      expect(() => com(item(), som(muda))).toThrow('varios-clipes')
   })
 
   test('recusa o que não é um arquivo', () => {

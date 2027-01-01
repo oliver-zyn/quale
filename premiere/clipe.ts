@@ -26,11 +26,12 @@ export function umClipe({ sequencia, itens }: Selecao): Clipe {
   const [primeiro] = itens
   if (!primeiro) throw new ErroDoPainel('sem-clipe')
   const comSom = itens.filter((i) => i.som)
-  const [item, ...outros] = comSom.length ? comSom : itens
-  if (!itens.every((i) => juntos(i, primeiro)) || !outros.every((i) => mesmoPedaco(i, item!)))
-    throw new ErroDoPainel('varios-clipes')
+  const semSom = itens.filter((i) => !i.som)
+  const item = comSom[0] ?? primeiro
+  const umPedaco = [comSom, semSom].every((lado) => lado.every((i) => mesmoPedaco(i, lado[0]!)))
+  if (!umPedaco || !itens.every((i) => juntos(i, primeiro))) throw new ErroDoPainel('varios-clipes')
   if (primeiro.origem !== 'arquivo') throw new ErroDoPainel(primeiro.origem)
-  const { caminho, inicio, fim, entrada, saida, velocidade, invertido } = item!
+  const { caminho, inicio, fim, entrada, saida, velocidade, invertido } = item
   const corte = { inicio, fim, entrada, saida, velocidade, invertido }
   return { sequencia, ids: itens.map((i) => i.id), caminho, corte }
 }

@@ -49,14 +49,17 @@ test('só é nosso o que ninguém mudou', () => {
     { ...nosso, comentario: `${nosso.comentario} cortar antes` },
     { ...nosso, comentario: `ver ${nosso.comentario}` },
     { ...nosso, comentario: '' },
+    { ...nosso, comentario: nosso.comentario.replace('https:', 'http:') },
     { ...nosso, comentario: 'https://exemplo.com/Buzina' },
   ]
   expect(soOsNossos(daPessoa)).toEqual([])
 })
 
 test('acha os que ficaram no lugar antigo do clipe', () => {
-  const [antes, depois, vizinho] = [som('Buzina', 3), som('Buzina', 5), som('Buzina', 50)]
-  const existentes = [antes, depois, vizinho].map(marcador)
+  const [antes, depois] = [som('Buzina', 3), som('Buzina', 5)]
+  // Os de outros clipes, dos dois lados deste.
+  const vizinhos = [som('Buzina', 1), som('Buzina', 50)]
+  const existentes = [antes, depois, ...vizinhos].map(marcador)
   const paginas = new Set([antes.pagina])
   expect(foraDoLugar([depois], paginas, { inicio: 2, fim: 20 }, existentes)).toEqual([
     marcador(antes),

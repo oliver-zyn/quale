@@ -51,5 +51,6 @@ describe('o instante na linha do tempo', () => {
     expect(() => naLinhaDoTempo(corte({ velocidade: NaN }))).toThrow('velocidade')
     // O pedaço no tempo do arquivo, ao contrário do que foi medido.
     expect(() => naLinhaDoTempo(corte({ fim: 15, velocidade: 2 }))).toThrow('velocidade')
+    expect(() => naLinhaDoTempo(corte({ fim: 60, velocidade: 0.5 }))).toThrow('velocidade')
   })
 })
