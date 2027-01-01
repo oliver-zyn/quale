@@ -28,7 +28,16 @@ const rodar = (script: string) =>
 /** Nova a cada abertura do painel. */
 const VERSAO = `${Date.now()}-${Math.random()}`
 const PROGRAMA = instalar.replace('VERSAO_DAQUI', VERSAO)
+/** Um erro de sintaxe responderia só "EvalScript error.": assim o Premiere diz qual é, e em que linha. */
+const INSTALAR = `(function () { try { eval(${escapar(PROGRAMA)}); return 'sem erro'; } catch (e) { return e.line + ': ' + e.message; } })()`
 let instalou = false
+
+/** Para o motivo do erro: o que o Premiere disse ao instalar, com a linha de que ele reclamou. */
+function trechoDaFalha(resposta: string) {
+  const linha = /^\d+(?=: )/.exec(resposta)
+  const trecho = linha && PROGRAMA.split('\n')[Number(linha[0]) - 1]?.trim()
+  return trecho ? `${resposta} em "${trecho}"` : resposta
+}
 
 interface Resposta<T> {
   versao: string
@@ -56,9 +65,14 @@ async function chamar<T>(nome: string, dados: unknown = {}): Promise<T> {
   let r = instalou ? await pedir() : null
   if (!r) {
     // O que o Premiere devolve aqui não diz se deu certo. Quem diz é o pedido seguinte.
-    const aoInstalar = await rodar(PROGRAMA)
+    const aoInstalar = trechoDaFalha(await rodar(INSTALAR))
     r = await pedir()
-    if (!r) throw new Error(`${nome}: respondeu "${texto}"; ao instalar, "${aoInstalar}"`)
+    if (!r) {
+      // Sem o eval, como a prova fez e funcionou.
+      await rodar(PROGRAMA)
+      r = await pedir()
+    }
+    if (!r) throw new Error(`${nome}: respondeu "${texto}"; ao instalar, ${aoInstalar}`)
     instalou = true
   }
   if (r.erro === undefined) return r.valor as T

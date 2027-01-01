@@ -155,8 +155,8 @@ test('dois cliques seguidos criam uma vez, e o que o Premiere recusa é dito', a
 
 test('se o Premiere falha no primeiro pedido, o seguinte funciona', async ({ page }) => {
   const premiere = new PremiereFalso(CORTADO)
-  // A instalação e o pedido que a confere.
-  premiere.falhas = 2
+  // As duas instalações, cada uma com o pedido que a confere.
+  premiere.falhas = 4
   await abrirPainel(page, premiere)
   await botao(page, 'Tirar os marcadores do Qualé').click()
   await expect(recado(page)).toContainText('Algo deu errado.')
