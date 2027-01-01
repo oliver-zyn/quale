@@ -59,6 +59,18 @@ Medido no Premiere 26.0.0, e não documentado:
 - Criar e apagar marcadores não entra no Ctrl+Z, mas `setColorByIndex` entra. Por isso o "Talvez" é um marcador de link, que já nasce laranja.
 - O marcador do Qualé é reconhecido pelo comentário. Se a pessoa muda o nome ou o comentário, ele passa a ser dela.
 
+### Versão nova do painel
+
+1. Mude `VERSAO` em [`premiere/montar.ts`](../premiere/montar.ts) e faça o merge na `main`.
+2. Na `main` atualizada, rode `npm ci` e `npm run premiere`.
+3. Publique o zip, trocando `X.Y.Z` pela versão:
+
+```bash
+gh release create premiere-vX.Y.Z dist-premiere/quale-premiere.zip --title "Painel do Premiere X.Y.Z" --notes "O que mudou"
+```
+
+O link de download do README aponta para o release mais recente do repositório, então todo release precisa levar um `quale-premiere.zip`.
+
 ## Os sons da abertura
 
 As dez ondas da primeira tela tocam gravações do SoundBible, sob a [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/). São os únicos áudios de sons que o site hospeda, em `src/abertura/sons/`, e cada um só é baixado quando alguém aperta a onda dele. A lista, em [`src/abertura/sons.ts`](../src/abertura/sons.ts), tem o autor, a página e o desenho da onda de cada som, que um teste confere com a gravação: dela saem as ondas, a página de créditos e o trecho do `licencas.txt`.
