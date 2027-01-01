@@ -182,9 +182,10 @@ function useVezAVista(rolo: Rolo, vez: string | undefined) {
     if (b.top >= l.top && b.bottom <= l.bottom - sombra) {
       // À vista agora, mas a lista ainda ia para o som de antes e o levaria embora.
       if (deslizando.current) lugar.scrollTo({ top: lugar.scrollTop, behavior: 'instant' })
+      deslizando.current = false
       return
     }
-    deslizando.current = true
+    deslizando.current = !calmo()
     lugar.scrollBy({
       top: b.top - l.top - (l.height - b.height) / 2,
       behavior: calmo() ? 'auto' : 'smooth',
