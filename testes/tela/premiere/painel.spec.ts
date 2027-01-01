@@ -153,6 +153,16 @@ test('dois cliques seguidos criam uma vez, e o que o Premiere recusa é dito', a
   expect(premiere.marcadores).toHaveLength(2)
 })
 
+test('se o Premiere falha no primeiro pedido, o seguinte funciona', async ({ page }) => {
+  const premiere = new PremiereFalso(CORTADO)
+  premiere.falhas = 1
+  await abrirPainel(page, premiere)
+  await botao(page, 'Tirar os marcadores do Qualé').click()
+  await expect(recado(page)).toContainText('Algo deu errado.')
+  await botao(page, 'Tirar os marcadores do Qualé').click()
+  await expect(recado(page)).toHaveText('Não há marcadores do Qualé nesta sequência.')
+})
+
 test('mostra o andamento e deixa cancelar', async ({ page }) => {
   const meiaHora = { arquivo: 'testes/videos/meia-hora.mp4', inicio: 0, fim: 1799 }
   const premiere = new PremiereFalso({ ...meiaHora, entrada: 0, saida: 1799 })

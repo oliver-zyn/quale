@@ -70,6 +70,8 @@ export class PremiereFalso {
   agulha = 0
   /** O que o Ctrl+Z desfaria antes da última edição da pessoa. */
   historico: string[] = []
+  /** Quantos dos próximos pedidos falham. */
+  falhas = 0
   /** Pedaços de arquivo que o painel leu. */
   leituras = 0
   /** Quantos marcadores ainda aceita criar. */
@@ -101,6 +103,7 @@ export class PremiereFalso {
 
   /** Como o `evalScript`: o resultado volta sempre como texto. */
   rodar(script: string): string {
+    if (this.falhas-- > 0) return 'EvalScript error.'
     try {
       return String(runInContext(script, this.#contexto))
     } catch {

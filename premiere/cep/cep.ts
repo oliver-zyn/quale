@@ -25,11 +25,19 @@ const rodar = (script: string) =>
     janela.__adobe_cep__.evalScript(script, ok)
   })
 
-let instalado: Promise<string> | undefined
+let instalado: Promise<void> | undefined
+const instalarNoPremiere = async () => {
+  const resposta = await rodar(`${instalar}\n;"instalado"`)
+  if (resposta !== 'instalado') throw new Error(`O Premiere respondeu: ${resposta}`)
+}
 
 /** Chama uma função de `premiere.jsx`. */
 async function chamar<T>(nome: string, dados: unknown = {}): Promise<T> {
-  await (instalado ??= rodar(`${instalar}\n;"instalado"`))
+  await (instalado ??= instalarNoPremiere()).catch((e: unknown) => {
+    // O pedido seguinte tenta de novo.
+    instalado = undefined
+    throw e
+  })
   const resposta = await rodar(`$.global.quale.chamar(${escapar(nome)}, ${escapar(dados)})`)
   let r: { valor?: T; erro?: string }
   try {
