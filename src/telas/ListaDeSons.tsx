@@ -31,13 +31,14 @@ export function ListaDeSons(props: Props) {
   const linhas = emLinhas(sons)
   const rolo = useRef<HTMLDivElement>(null)
   const { faltam, passaram } = useQuantosFaltam(rolo, sons)
-  useVezAVista(rolo, vez?.id)
+  const soltarDeslize = useVezAVista(rolo, vez?.id)
 
   const n = linhas.length
   const tamanho = n <= POUCAS && !procurando ? ' curta' : n > MUITAS ? ' cheia' : ''
   const achados = sons.filter((s) => s.estado !== 'semnome').length
   const descer = () => {
     const lugar = rolo.current!
+    soltarDeslize()
     lugar.scrollBy({ top: lugar.clientHeight * 0.8, behavior: calmo() ? 'auto' : 'smooth' })
   }
   return (
@@ -154,18 +155,41 @@ function useQuantosFaltam(rolo: Rolo, sons: SomNaTela[]) {
   return conta
 }
 
-/** Mantém o som da vez à vista, rolando só a lista, e nunca a página. */
+/**
+ * Mantém o som da vez à vista, rolando só a lista, e nunca a página. Devolve o que chamar antes de
+ * rolar a lista a pedido da pessoa.
+ */
 function useVezAVista(rolo: Rolo, vez: string | undefined) {
+  /** A lista está indo sozinha até um som, e não pela mão da pessoa. */
+  const deslizando = useRef(false)
+  const soltar = useCallback(() => {
+    deslizando.current = false
+  }, [])
+  useEffect(() => {
+    const lugar = rolo.current!
+    const eventos = ['scrollend', 'wheel', 'touchmove']
+    for (const e of eventos) lugar.addEventListener(e, soltar, { passive: true })
+    return () => {
+      for (const e of eventos) lugar.removeEventListener(e, soltar)
+    }
+  }, [rolo, soltar])
   useEffect(() => {
     const lugar = rolo.current!
     const botao = lugar.querySelector('[data-vez]')
     if (!botao) return
     const [b, l] = [botao.getBoundingClientRect(), lugar.getBoundingClientRect()]
     const sombra = medida('--alt-da-sombra')
-    if (b.top >= l.top && b.bottom <= l.bottom - sombra) return
+    if (b.top >= l.top && b.bottom <= l.bottom - sombra) {
+      // À vista agora, mas a lista ainda ia para o som de antes e o levaria embora.
+      if (deslizando.current) lugar.scrollTo({ top: lugar.scrollTop, behavior: 'instant' })
+      deslizando.current = false
+      return
+    }
+    deslizando.current = !calmo()
     lugar.scrollBy({
       top: b.top - l.top - (l.height - b.height) / 2,
       behavior: calmo() ? 'auto' : 'smooth',
     })
   }, [rolo, vez])
+  return soltar
 }
