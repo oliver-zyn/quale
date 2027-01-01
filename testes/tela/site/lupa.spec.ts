@@ -253,13 +253,18 @@ test('"Mais" rola a lista, diz quantos faltam e, no fim, deixa o foco no último
   await page.setViewportSize({ width: 390, height: 844 })
   await abrirConhecido(page, UM_MINUTO)
   const mais = page.locator('.mais')
-  const abaixo = () =>
+  // O botão e a lista no mesmo instante, porque ela pode estar andando.
+  const conta = () =>
     page.locator(SONS).evaluateAll((l) => {
       const chao = document.querySelector('.rolo')!.getBoundingClientRect().bottom + 8
-      return l.filter((b) => b.getBoundingClientRect().bottom > chao).length
+      const abaixo = l.filter((b) => b.getBoundingClientRect().bottom > chao).length
+      return { diz: document.querySelector('.mais')?.textContent, certo: `Mais ${abaixo}` }
     })
   const rolado = () => page.locator('.rolo').evaluate((el) => el.scrollTop)
-  await expect(mais).toHaveText(`Mais ${await abaixo()}`)
+  await expect(async () => {
+    const { diz, certo } = await conta()
+    expect(diz).toBe(certo)
+  }).toPass({ timeout: 5_000 })
   const antes = await rolado()
   await mais.click()
   await expect.poll(rolado).toBeGreaterThan(antes + 50)
@@ -270,6 +275,70 @@ test('"Mais" rola a lista, diz quantos faltam e, no fim, deixa o foco no último
   }).toPass()
   await expect(page.locator(SONS).last()).toBeFocused()
   await expect(page.locator(SONS).last()).toBeInViewport({ ratio: 0.99 })
+})
+
+/** Espera a lista parar e diz onde. */
+const ondeParou = (page: Page) =>
+  page.locator('.rolo').evaluate(async (rolo) => {
+    // Meio segundo de quadros: a rolagem suave demora alguns para sair do lugar.
+    for (let iguais = 0, antes = -1; iguais < 30;) {
+      await new Promise(requestAnimationFrame)
+      iguais = rolo.scrollTop === antes ? iguais + 1 : 0
+      antes = rolo.scrollTop
+    }
+    return rolo.scrollTop
+  })
+
+for (const [width, height] of [[390, 844], [1280, 800]] as const)
+  test(`em ${width} px, a busca acaba com a lista indo até o último som, e ela fica no primeiro`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    // A resposta final da busca chega assim que a lista começa a deslizar.
+    await page.addInitScript(() => {
+      // Um Web Worker só.
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 2 })
+      let acabar: (() => void) | undefined
+      const { set } = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage')!
+      Object.defineProperty(Worker.prototype, 'onmessage', {
+        set(this: Worker, ouvir: (e: { data: unknown }) => void) {
+          let busca = 0
+          set!.call(this, (e: MessageEvent) => {
+            const { tipo, id, andamento } = e.data
+            if (tipo === 'pronto' && id === busca) return
+            if (andamento?.achados.length) {
+              busca = id
+              acabar = () => ouvir({ data: { tipo: 'pronto', id } })
+            }
+            ouvir(e)
+          })
+        },
+      })
+      const { scrollBy } = Element.prototype
+      Element.prototype.scrollBy = function (this: Element, ...args: unknown[]) {
+        ;(scrollBy as (...a: unknown[]) => void).apply(this, args)
+        if (acabar) queueMicrotask(acabar)
+        acabar = undefined
+      } as typeof scrollBy
+    })
+    await abrirConhecido(page, UM_MINUTO)
+    expect(await ondeParou(page)).toBe(0)
+    await expect(page.locator('.item.atual')).toHaveText('0:00 Duck toy sound')
+    await expect(page.locator('.item.atual')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.mais')).toBeVisible()
+  })
+
+test('a vez que muda não para a lista que a pessoa está rolando', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await abrirConhecido(page, UM_MINUTO)
+  expect(await ondeParou(page)).toBe(0)
+  // No mesmo instante: a lista mal começou a rolar, e o segundo som está à vista.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.mais')!.click()
+    document.querySelector<HTMLElement>('[title="Próximo som"]')!.click()
+  })
+  await expect(page.locator('.qual')).toHaveText('2 de 25')
+  expect(await ondeParou(page)).toBeGreaterThan(50)
 })
 
 test('com o dedo na lupa, ela mostra o mesmo pedaço até soltar', async ({ browser }) => {
