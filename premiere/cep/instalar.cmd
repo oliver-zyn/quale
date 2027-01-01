@@ -9,6 +9,8 @@ set "REG=reg"
 set "ORIGEM=%~dp0painel"
 set "DESTINO=%APPDATA%\Adobe\CEP\extensions\%ID%"
 set "ANTES=%DESTINO%\antes.txt"
+rem Fora da pasta de extensões, para o Premiere não abrir a versão que está saindo.
+set "VELHO=%APPDATA%\Adobe\CEP\%ID%.saindo"
 set "CHAVE=HKCU\Software\Adobe\CSXS.12"
 
 if not exist "%ORIGEM%\CSXS\manifest.xml" (
@@ -28,11 +30,14 @@ for /f "tokens=1,2,*" %%a in ('%REG% query "%CHAVE%" /v PlayerDebugMode 2^>nul')
 )
 
 :copiar
-if exist "%DESTINO%" rmdir /s /q "%DESTINO%"
+rem A pasta muda de lugar inteira ou, com o Premiere aberto, não muda nada.
+if exist "%VELHO%" rmdir /s /q "%VELHO%"
+if exist "%DESTINO%" move "%DESTINO%" "%VELHO%" >nul 2>&1
 if exist "%DESTINO%" (
   echo Não deu para trocar a versão anterior. Feche o Premiere e rode de novo.
   goto fim
 )
+if exist "%VELHO%" rmdir /s /q "%VELHO%"
 mkdir "%DESTINO%"
 >"%ANTES%" echo %ESTADO%
 xcopy "%ORIGEM%" "%DESTINO%" /e /i /y /q >nul

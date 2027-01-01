@@ -6,6 +6,7 @@ chcp 65001 >nul
 set "REG=reg"
 set "DESTINO=%APPDATA%\Adobe\CEP\extensions\%ID%"
 set "ANTES=%DESTINO%\antes.txt"
+set "VELHO=%APPDATA%\Adobe\CEP\%ID%.saindo"
 set "CHAVE=HKCU\Software\Adobe\CSXS.12"
 
 if not exist "%DESTINO%" (
@@ -15,6 +16,14 @@ if not exist "%DESTINO%" (
 
 set "ESTADO="
 if exist "%ANTES%" for /f "usebackq delims=" %%a in ("%ANTES%") do set "ESTADO=%%a"
+
+rem A pasta sai inteira ou, com o Premiere aberto, não muda nada, nem o registro.
+if exist "%VELHO%" rmdir /s /q "%VELHO%"
+move "%DESTINO%" "%VELHO%" >nul 2>&1
+if exist "%DESTINO%" (
+  echo Não deu para tirar a pasta do painel. Feche o Premiere e rode de novo.
+  goto fim
+)
 if not defined ESTADO goto apagar
 if "%ESTADO%"=="SEM_CHAVE" goto sem_valor
 if "%ESTADO%"=="SEM_VALOR" goto sem_valor
@@ -31,11 +40,7 @@ rem A chave não existia: sai também, se ninguém guardou mais nada nela.
 if errorlevel 1 %REG% delete "%CHAVE%" /f >nul 2>&1
 
 :apagar
-rmdir /s /q "%DESTINO%"
-if exist "%DESTINO%" (
-  echo Não deu para apagar a pasta do painel. Feche o Premiere e rode de novo.
-  goto fim
-)
+rmdir /s /q "%VELHO%"
 echo Pronto. O painel saiu do Premiere.
 
 :fim

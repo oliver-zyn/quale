@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process'
 import {
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -87,6 +89,24 @@ describe.runIf(process.platform === 'win32')('instalar e tirar', { timeout: 30_0
     expect(readdirSync(painel()).sort()).toEqual(['CSXS', 'antes.txt', 'painel.html'])
     rodar('tirar.cmd')
     expect(registro()).toEqual({})
+  })
+
+  test('com o Premiere aberto, avisa e deixa tudo como estava', () => {
+    comRegistro({})
+    rodar('instalar.cmd')
+    const instalado = registro()
+    const arquivos = readdirSync(painel()).sort()
+    for (const nome of ['instalar.cmd', 'tirar.cmd']) {
+      const aberto = openSync(join(painel(), 'painel.html'), 'r')
+      expect(rodar(nome)).toContain('Feche o Premiere')
+      closeSync(aberto)
+      expect(readdirSync(painel()).sort()).toEqual(arquivos)
+      expect(registro()).toEqual(instalado)
+    }
+    expect(rodar('instalar.cmd')).toContain('Pronto.')
+    expect(rodar('tirar.cmd')).toContain('Pronto.')
+    expect(registro()).toEqual({})
+    expect(readdirSync(join(painel(), '..'))).toEqual([])
   })
 
   test('tirar não mexe em outro painel nem no que outro programa pôs na chave', () => {
