@@ -169,6 +169,37 @@ test('se o Premiere falha no primeiro pedido, o seguinte funciona', async ({ pag
   await expect(recado(page)).toHaveText('Não há marcadores do Qualé nesta sequência.')
 })
 
+test('se outro painel troca ou apaga as funções, elas voltam sozinhas', async ({ page }) => {
+  const premiere = new PremiereFalso(CORTADO)
+  await abrirPainel(page, premiere)
+  await procurar(page)
+  const criar = botao(page, 'Criar 2 marcadores')
+  const estragos = [
+    '$.global.comOliverzynQuale = undefined',
+    '$.global.comOliverzynQuale = { chamar: function () { return \'{"versao":"1","valor":7}\' } }',
+    '$.global.comOliverzynQuale = { chamar: function () { return "null" } }',
+  ]
+  for (const [i, estrago] of estragos.entries()) {
+    expect(premiere.rodar(estrago)).not.toBe('EvalScript error.')
+    await criar.click()
+    await expect(recado(page)).toHaveText(
+      i ? 'Nenhum marcador novo. 2 já existiam.' : '2 marcadores criados.',
+    )
+  }
+  expect(premiere.marcadores).toHaveLength(2)
+})
+
+test('sem o nodeId, o clipe é achado pelo lugar', async ({ page }) => {
+  const premiere = new PremiereFalso({ ...CORTADO, inicio: 300, fim: 322 }, CORTADO)
+  premiere.selecao = [premiere.clipes[1]!]
+  premiere.comId = false
+  await abrirPainel(page, premiere)
+  await procurar(page)
+  await botao(page, 'Criar 2 marcadores').click()
+  await expect(recado(page)).toHaveText('2 marcadores criados.')
+  expectPerto(segundos(premiere), [103, 116])
+})
+
 test('mostra o andamento e deixa cancelar', async ({ page }) => {
   const meiaHora = { arquivo: 'testes/videos/meia-hora.mp4', inicio: 0, fim: 1799 }
   const premiere = new PremiereFalso({ ...meiaHora, entrada: 0, saida: 1799 })

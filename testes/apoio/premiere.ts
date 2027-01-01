@@ -70,6 +70,8 @@ export class PremiereFalso {
   agulha = 0
   /** O que o Ctrl+Z desfaria antes da última edição da pessoa. */
   historico: string[] = []
+  /** Falso para um Premiere que não dá o `nodeId` dos itens. */
+  comId = true
   /** Quantos dos próximos pedidos falham. */
   falhas = 0
   /** Pedaços de arquivo que o painel leu. */
@@ -150,7 +152,7 @@ export class PremiereFalso {
     return clipes
       .filter((c) => (c.partes ?? ['Video', 'Audio']).includes(parte))
       .map((c) => ({
-        nodeId: `${parte}-${this.clipes.indexOf(c)}`,
+        nodeId: this.comId ? `${parte}-${this.clipes.indexOf(c)}` : undefined,
         mediaType: parte,
         start: tempo(c.inicio),
         end: tempo(c.fim),
