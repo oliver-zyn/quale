@@ -1,5 +1,5 @@
 import type { Busca, Espectro, SomAchado } from '../src/busca/contrato.ts'
-import { LIMITE_GB, LIMITE_MINUTOS } from '../src/midia/video.ts'
+import { LIMITE_GB, LIMITE_MINUTOS } from '../src/midia/limites.ts'
 import type { Adobe, Arquivo } from './adobe.ts'
 import { ErroDoPainel } from './adobe.ts'
 import type { DoLeitor, ParaOLeitor } from './leitor.ts'

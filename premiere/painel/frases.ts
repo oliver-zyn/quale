@@ -1,4 +1,4 @@
-import { LIMITE_GB, LIMITE_MINUTOS } from '../../src/midia/video.ts'
+import { LIMITE_GB, LIMITE_MINUTOS } from '../../src/midia/limites.ts'
 import type { Motivo } from '../adobe.ts'
 import { ErroDoPainel } from '../adobe.ts'
 

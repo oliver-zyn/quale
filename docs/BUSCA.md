@@ -15,7 +15,7 @@ Trocar o catálogo é trocar o arquivo, desde que ele seja feito com os mesmos p
 
 - No [painel do Premiere](DESENVOLVIMENTO.md#o-painel-do-premiere), 2 GB e 30 minutos contam o arquivo inteiro, mesmo que o clipe use só um pedaço: a nota compara cada som com o resto do vídeo, e um pedaço curto teria pouco resto. Os outros clipes do mesmo arquivo respondem na hora.
 
-Os números estão em [`src/midia/video.ts`](../src/midia/video.ts) e [`src/midia/leitura.ts`](../src/midia/leitura.ts).
+Os números estão em [`src/midia/limites.ts`](../src/midia/limites.ts) e [`src/midia/leitura.ts`](../src/midia/leitura.ts).
 
 ## O que o site pode pedir
 
