@@ -5,17 +5,30 @@ import { abrirConhecido, escolher } from '../../apoio/tela.ts'
 const regua = (page: Page) => page.getByRole('slider', { name: 'Volume' })
 const guardado = (page: Page) => page.evaluate(() => localStorage.getItem('volume'))
 
-/** Põe um medidor na saída de todo som do site: o vídeo e as gravações da abertura. */
+/**
+ * Põe um medidor na saída de todo som do site, o vídeo e as gravações da abertura, e outro em cada
+ * gravação, antes do volume.
+ */
 const medirSaida = (page: Page) =>
   page.addInitScript(() => {
     const medidores: AnalyserNode[] = []
+    let gravacao: AnalyserNode | undefined
+    const ler = (medidor: AnalyserNode) => {
+      const dados = new Float32Array(medidor.fftSize)
+      medidor.getFloatTimeDomainData(dados)
+      return dados
+    }
+    const rms = (dados: Float32Array) =>
+      Math.sqrt(dados.reduce((s, v) => s + v * v, 0) / dados.length)
     const { connect } = AudioNode.prototype
     const ligar = connect as (this: AudioNode, ...args: unknown[]) => AudioNode
     AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
-      if (args[0] instanceof AudioDestinationNode) {
+      const naSaida = args[0] instanceof AudioDestinationNode
+      if (naSaida || this instanceof AudioBufferSourceNode) {
         const medidor = this.context.createAnalyser()
         medidor.fftSize = 8192
-        medidores.push(medidor)
+        if (naSaida) medidores.push(medidor)
+        else gravacao = medidor
         ligar.call(this, medidor)
       }
       return ligar.apply(this, args)
@@ -36,20 +49,41 @@ const medirSaida = (page: Page) =>
         let maior = 0
         const fim = performance.now() + 500
         while (performance.now() < fim) {
-          for (const medidor of medidores) {
-            const dados = new Float32Array(medidor.fftSize)
-            medidor.getFloatTimeDomainData(dados)
-            maior = Math.max(maior, Math.sqrt(dados.reduce((s, v) => s + v * v, 0) / dados.length))
-          }
+          for (const medidor of medidores) maior = Math.max(maior, rms(ler(medidor)))
           await new Promise(requestAnimationFrame)
         }
         return maior
+      },
+      // O volume (RMS) quando a janela inteira do medidor tem o mesmo: o som demora a sair depois
+      // do clique, e a janela ainda guarda o que veio antes. De uma gravação, que varia sozinha, é a
+      // parte dela que sai. NaN se não firmar.
+      volumeFirme: async () => {
+        const QUARTO = 2048
+        const fim = performance.now() + 4000
+        while (performance.now() < fim) {
+          const saida = ler(medidores.at(-1)!)
+          const entrada = gravacao && ler(gravacao)
+          const quartos = [0, 1, 2, 3].map((i) => {
+            const parte = (dados: Float32Array) => rms(dados.subarray(i * QUARTO, (i + 1) * QUARTO))
+            const sai = parte(saida)
+            if (!entrada) return sai > 0.0005 ? sai : NaN
+            const entra = parte(entrada)
+            return entra > 0.001 ? sai / entra : NaN
+          })
+          const maior = Math.max(...quartos)
+          if (maior - Math.min(...quartos) <= maior * 0.15)
+            return entrada ? rms(saida) / rms(entrada) : rms(saida)
+          await new Promise(requestAnimationFrame)
+        }
+        return NaN
       },
     })
   })
 const chamar = <T>(page: Page, nome: string) =>
   page.evaluate((n) => (window as unknown as Record<string, () => Promise<T>>)[n]!(), nome)
 const saida = (page: Page) => chamar<number>(page, 'volumeDaSaida')
+const firme = (page: Page) => chamar<number>(page, 'volumeFirme')
+const silencio = (page: Page, quando: string) => expect.poll(() => saida(page), quando).toBe(0)
 
 /** Abre o vídeo, que chia igual do começo ao fim, com o medidor nele. */
 async function abrirComMedidor(page: Page) {
@@ -66,40 +100,37 @@ test('o volume muda o som do vídeo, do som escolhido e do trecho, e fica ao rec
   const tocar = page.getByRole('button', { name: 'Tocar', exact: true })
   const pausar = page.getByRole('button', { name: 'Pausar' })
   await tocar.click()
-  await expect.poll(() => saida(page)).toBeGreaterThan(0.001)
-  const cheio = await saida(page)
+  const cheio = await firme(page)
+  expect(cheio).toBeGreaterThan(0.001)
 
   await regua(page).focus()
   for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft')
   await expect(regua(page)).toHaveAttribute('aria-valuetext', '50%')
-  const metade = () => saida(page).then((v) => v / cheio)
-  await page.waitForTimeout(200)
-  expect(await metade(), 'o vídeo').toBeCloseTo(0.5, 1)
+  const metade = () => firme(page).then((v) => v / cheio)
+  await expect.poll(metade, 'o vídeo').toBeCloseTo(0.5, 1)
   await pausar.click()
+  await silencio(page, 'em pausa')
 
-  await escolher(page, 'Drum Roll')
-  await expect(pausar).toBeVisible()
-  expect(await metade(), 'o som escolhido').toBeCloseTo(0.5, 1)
+  // O medidor espera o som desde antes do clique: o pedaço que toca é curto.
+  const [escolhido] = await Promise.all([metade(), escolher(page, 'Drum Roll')])
+  expect(escolhido, 'o som escolhido').toBeCloseTo(0.5, 1)
   await page.getByRole('button', { name: /^Não é/ }).click()
   await page.getByRole('slider', { name: 'Fim do trecho' }).press('Shift+ArrowRight')
-  await page.getByRole('button', { name: 'Ouvir o trecho' }).click()
-  await expect(pausar).toBeVisible()
-  expect(await metade(), 'o trecho').toBeCloseTo(0.5, 1)
+  await silencio(page, 'antes do trecho')
+  const ouvir = page.getByRole('button', { name: 'Ouvir o trecho' })
+  const [trecho] = await Promise.all([metade(), ouvir.click()])
+  expect(trecho, 'o trecho').toBeCloseTo(0.5, 1)
 
   expect(JSON.parse((await guardado(page))!)).toEqual({ nivel: 50, mudo: false })
   await page.reload()
   await abrirComMedidor(page)
   await expect(regua(page)).toHaveAttribute('aria-valuetext', '50%')
   await tocar.click()
-  await expect.poll(() => saida(page)).toBeGreaterThan(0.001)
-  await page.waitForTimeout(600)
   expect(await metade(), 'depois de recarregar').toBeCloseTo(0.5, 1)
 
   await page.getByRole('button', { name: 'Tirar o som' }).click()
-  await page.waitForTimeout(300)
-  expect(await saida(page), 'mudo').toBe(0)
+  await silencio(page, 'mudo')
   await page.getByRole('button', { name: 'Ligar o som' }).click()
-  await page.waitForTimeout(300)
   expect(await metade(), 'ligado de novo').toBeCloseTo(0.5, 1)
 })
 
@@ -107,18 +138,11 @@ test('os sons da abertura seguem o mesmo volume', async ({ page }) => {
   await medirSaida(page)
   await page.goto('/')
   const grilos = page.getByRole('button', { name: /o exemplo Crickets$/ })
-  const tocar = async () => {
-    await grilos.click()
-    await expect.poll(() => saida(page)).toBeGreaterThan(0.001)
-    // O som começa mais baixo do que segue.
-    await page.waitForTimeout(400)
-    return saida(page)
-  }
-  const cheio = await tocar()
+  await grilos.click()
+  expect(await firme(page), 'cheio').toBeCloseTo(1, 1)
   await regua(page).press('Home')
   await expect(page.getByRole('button', { name: 'Ligar o som' })).toBeVisible()
-  await page.waitForTimeout(300)
-  expect(await saida(page), 'mudo no meio do som').toBeLessThan(cheio / 1000)
+  await expect.poll(() => firme(page), 'mudo no meio do som').toBeLessThan(0.001)
 
   // Ligar o som volta ao nível de antes do zero.
   await page.getByRole('button', { name: 'Ligar o som' }).click()
@@ -126,7 +150,8 @@ test('os sons da abertura seguem o mesmo volume', async ({ page }) => {
   const r = (await page.locator('.regua').boundingBox())!
   await page.mouse.click(r.x + r.width * 0.3, r.y + r.height / 2)
   await expect(regua(page)).toHaveAttribute('aria-valuetext', '30%')
-  expect((await tocar()) / cheio).toBeCloseTo(0.3, 1)
+  await grilos.click()
+  await expect.poll(() => firme(page), 'a 30%').toBeCloseTo(0.3, 1)
 
   // Do início para o vídeo, é o mesmo.
   await abrirConhecido(page)
