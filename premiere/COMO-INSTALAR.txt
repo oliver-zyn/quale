@@ -50,4 +50,5 @@ O QUE O INSTALADOR MUDA
 - Liga o PlayerDebugMode da Adobe no seu usuário do Windows, sem o qual o
   Premiere não abre painéis sem assinatura.
 
-O tirar.cmd desfaz as duas coisas.
+O tirar.cmd desfaz as duas coisas. Se houver outro painel sem assinatura
+instalado, o PlayerDebugMode continua ligado, para ele não parar de abrir.

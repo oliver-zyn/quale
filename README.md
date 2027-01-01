@@ -18,7 +18,10 @@ Site que acha os efeitos sonoros usados em um vídeo e diz o nome e a página de
 
 Tudo acontece no navegador: o vídeo não sai do computador.
 
-**No Premiere:** um painel acha os efeitos sonoros do clipe selecionado na linha do tempo e cria um marcador em cada um. É para Windows e Premiere Pro 2025 ou mais novo: [como instalar e usar](premiere/COMO-INSTALAR.txt).
+**No Premiere:** um painel acha os efeitos sonoros do clipe selecionado na linha do tempo e cria um marcador em cada um. É para Windows e Premiere Pro 2025 ou mais novo.
+
+- [Baixar o painel](https://github.com/oliver-zyn/quale/releases/latest/download/quale-premiere.zip) (arquivo zip: extraia tudo antes de instalar)
+- [Como instalar e usar](premiere/COMO-INSTALAR.txt)
 
 **Limites:** vídeos de até 30 minutos e 2 GB, em MP4, MOV ou WebM. Em alguns navegadores ou formatos de áudio, o limite cai para 5 minutos e 500 MB ([quando](docs/BUSCA.md#limites)).
 

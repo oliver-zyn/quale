@@ -17,6 +17,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
 const CHAVE = 'HKCU\\Software\\Adobe\\CSXS.12'
 type Registro = Record<string, Record<string, [tipo: string, dado: string]>>
+/** No Windows, `Path` e `PATH` são a mesma variável, mas num objeto seriam duas. */
+const ambiente = (trocas: Record<string, string>) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !(n.toUpperCase() in trocas))),
+  ...trocas,
+})
 
 // Os arquivos rodam de verdade, mas com uma pasta temporária no lugar da do usuário e um registro de
 // mentira: nada desta máquina muda.
@@ -28,7 +33,13 @@ describe.runIf(process.platform === 'win32')('instalar e tirar', { timeout: 30_0
   const comRegistro = (r: Registro) => writeFileSync(em('registro.json'), JSON.stringify(r))
   const rodar = (nome: string) => {
     const r = spawnSync('cmd.exe', ['/d', '/c', em('entrega', nome)], {
-      env: { ...process.env, APPDATA: em('José da Silva') },
+      env: ambiente({
+        APPDATA: em('José da Silva'),
+        'COMMONPROGRAMFILES(X86)': em('Sistema (x86)'),
+        COMMONPROGRAMFILES: em('Sistema'),
+        // O Windows refaz a de cima a partir desta.
+        COMMONPROGRAMW6432: em('Sistema'),
+      }),
       input: '\r\n',
       encoding: 'utf8',
     })
@@ -68,6 +79,13 @@ describe.runIf(process.platform === 'win32')('instalar e tirar', { timeout: 30_0
     ['já ligado', { [CHAVE]: { PlayerDebugMode: ['REG_SZ', '1'] } }],
     ['desligado, de outro tipo', { [CHAVE]: { PlayerDebugMode: ['REG_DWORD', '0x0'] } }],
   ]
+  const PASTAS_DO_CEP: [string, string[]][] = [
+    ['do usuário', ['José da Silva']],
+    ['do sistema, de 64 bits', ['Sistema']],
+    ['do sistema, de 32 bits', ['Sistema (x86)']],
+  ]
+  const outroEm = (base: string[]) => em(...base, 'Adobe', 'CEP', 'extensions', 'com.outro.painel')
+
   test.each(ANTES)('%s: instala, e tirar devolve tudo', (_, antes) => {
     comRegistro(antes)
     expect(rodar('instalar.cmd')).toContain('Pronto.')
@@ -112,14 +130,34 @@ describe.runIf(process.platform === 'win32')('instalar e tirar', { timeout: 30_0
   test('tirar não mexe em outro painel nem no que outro programa pôs na chave', () => {
     comRegistro({})
     rodar('instalar.cmd')
-    const outro = join(painel(), '..', 'com.outro.painel')
-    mkdirSync(outro)
+    // Assinados: estes não precisam do PlayerDebugMode.
+    const assinados = PASTAS_DO_CEP.map(([, base]) => outroEm(base))
+    for (const pasta of assinados) {
+      mkdirSync(join(pasta, 'META-INF'), { recursive: true })
+      writeFileSync(join(pasta, 'META-INF', 'signatures.xml'), '')
+    }
     const r = registro()
     comRegistro({ [CHAVE]: { ...r[CHAVE], LogLevel: ['REG_SZ', '4'] } })
     rodar('tirar.cmd')
-    expect(existsSync(outro)).toBe(true)
+    for (const pasta of assinados) expect(existsSync(pasta)).toBe(true)
     expect(registro()).toEqual({ [CHAVE]: { LogLevel: ['REG_SZ', '4'] } })
   })
+
+  test.each(PASTAS_DO_CEP)(
+    'outro painel sem assinatura na pasta %s: tirar deixa o PlayerDebugMode ligado',
+    (_, base) => {
+      for (const [, antes] of ANTES) {
+        comRegistro(antes)
+        rodar('instalar.cmd')
+        mkdirSync(outroEm(base), { recursive: true })
+        expect(rodar('tirar.cmd')).toMatch(/outro painel precisa dele[\s\S]*Pronto\./)
+        expect(readdirSync(join(painel(), '..')).filter((n) => n !== 'com.outro.painel')).toEqual([])
+        expect(existsSync(em('José da Silva', 'Adobe', 'CEP', 'com.teste.painel.saindo'))).toBe(false)
+        expect(registro()[CHAVE]!.PlayerDebugMode).toEqual(['REG_SZ', '1'])
+        rmSync(outroEm(base), { recursive: true })
+      }
+    },
+  )
 
   test('sem a pasta do painel ao lado, ou sem nada instalado, avisa e não muda nada', () => {
     comRegistro({})
