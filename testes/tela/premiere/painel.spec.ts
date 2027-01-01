@@ -155,10 +155,16 @@ test('dois cliques seguidos criam uma vez, e o que o Premiere recusa é dito', a
 
 test('se o Premiere falha no primeiro pedido, o seguinte funciona', async ({ page }) => {
   const premiere = new PremiereFalso(CORTADO)
-  premiere.falhas = 1
+  // A instalação e o pedido que a confere.
+  premiere.falhas = 2
   await abrirPainel(page, premiere)
   await botao(page, 'Tirar os marcadores do Qualé').click()
   await expect(recado(page)).toContainText('Algo deu errado.')
+  const motivo = page.getByRole('textbox', { name: 'Motivo do erro' })
+  await expect(motivo).toHaveValue(/Etapa: Tirando os marcadores…\n.*"EvalScript error."/)
+  await botao(page, 'Copiar o motivo').click()
+  await expect(botao(page, 'Motivo copiado')).toBeVisible()
+  expect(await motivo.inputValue()).not.toMatch(/file:|[a-z]:[\\/]/i)
   await botao(page, 'Tirar os marcadores do Qualé').click()
   await expect(recado(page)).toHaveText('Não há marcadores do Qualé nesta sequência.')
 })

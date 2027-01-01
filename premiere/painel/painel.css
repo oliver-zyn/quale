@@ -124,6 +124,19 @@ main :focus-visible {
   padding-left: var(--esp-2);
   border-left: var(--traco-forte) solid var(--cor-destaque);
 }
+.motivo {
+  display: grid;
+  gap: var(--esp-2);
+}
+.motivo textarea {
+  width: 100%;
+  padding: var(--esp-2);
+  border: var(--traco-fino) solid var(--cor-contorno);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie);
+  font-size: var(--texto-menor);
+  resize: vertical;
+}
 .nota {
   font-size: var(--texto-menor);
 }

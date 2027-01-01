@@ -25,29 +25,47 @@ const rodar = (script: string) =>
     janela.__adobe_cep__.evalScript(script, ok)
   })
 
-let instalado: Promise<void> | undefined
-const instalarNoPremiere = async () => {
-  const resposta = await rodar(`${instalar}\n;"instalado"`)
-  if (resposta !== 'instalado') throw new Error(`O Premiere respondeu: ${resposta}`)
+/** Nova a cada abertura do painel. */
+const VERSAO = `${Date.now()}-${Math.random()}`
+const PROGRAMA = instalar.replace('VERSAO_DAQUI', VERSAO)
+let instalou = false
+
+interface Resposta<T> {
+  versao: string
+  valor?: T
+  erro?: string
+  linha?: number | null
 }
 
-/** Chama uma função de `premiere.jsx`. */
+/**
+ * Chama uma função de `premiere.jsx`. Todos os painéis dividem o mesmo ExtendScript, e outro pode trocar
+ * ou apagar as nossas: a resposta traz a versão, e a que não for a nossa pede outra instalação.
+ */
 async function chamar<T>(nome: string, dados: unknown = {}): Promise<T> {
-  await (instalado ??= instalarNoPremiere()).catch((e: unknown) => {
-    // O pedido seguinte tenta de novo.
-    instalado = undefined
-    throw e
-  })
-  const resposta = await rodar(`$.global.quale.chamar(${escapar(nome)}, ${escapar(dados)})`)
-  let r: { valor?: T; erro?: string }
-  try {
-    r = JSON.parse(resposta) as typeof r
-  } catch {
-    throw new Error(`O Premiere respondeu: ${resposta}`)
+  const pedido = `$.global.comOliverzynQuale.chamar(${escapar(nome)}, ${escapar(dados)})`
+  let texto = ''
+  const pedir = async () => {
+    texto = await rodar(pedido)
+    try {
+      const r = JSON.parse(texto) as Resposta<T> | null
+      return r?.versao === VERSAO ? r : null
+    } catch {
+      return null
+    }
+  }
+  let r = instalou ? await pedir() : null
+  if (!r) {
+    // O que o Premiere devolve aqui não diz se deu certo. Quem diz é o pedido seguinte.
+    const aoInstalar = await rodar(PROGRAMA)
+    r = await pedir()
+    if (!r) throw new Error(`${nome}: respondeu "${texto}"; ao instalar, "${aoInstalar}"`)
+    instalou = true
   }
   if (r.erro === undefined) return r.valor as T
-  const motivo = /^QUALE:(.+)$/.exec(r.erro)?.[1]
-  throw motivo ? new ErroDoPainel(motivo as Motivo) : new Error(`O Premiere respondeu: ${r.erro}`)
+  const motivo = /^(?:Error: )?QUALE:(.+)$/.exec(r.erro)?.[1]
+  throw motivo
+    ? new ErroDoPainel(motivo as Motivo)
+    : new Error(`${nome}, linha ${r.linha ?? '?'}: ${r.erro}`)
 }
 
 type Retorno<T> = (e: Error | null, valor: T) => void

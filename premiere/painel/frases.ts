@@ -27,4 +27,29 @@ const FRASES: Record<Motivo, string> = {
 export const explicar = (e: unknown) =>
   e instanceof ErroDoPainel
     ? FRASES[e.motivo]
-    : 'Algo deu errado. Feche o painel, abra de novo e repita.'
+    : 'Algo deu errado. Copie o motivo abaixo e mande para quem cuida do Qualé.'
+
+/** Mais do que isto não ajuda. */
+const MAXIMO = 900
+
+/** O texto vai para outra pessoa: sai sem nome nem pasta dos arquivos de quem usa. */
+export function semCaminhos(texto: string, arquivo = ''): string {
+  const nome = arquivo.split(/[\\/]/).pop()!
+  const conhecidos = [arquivo, JSON.stringify(arquivo).slice(1, -1), nome, encodeURIComponent(nome)]
+  return conhecidos
+    .filter(Boolean)
+    .reduce((s, c) => s.replaceAll(c, '…'), texto)
+    .replace(/file:\/\/\S*\/(painel\.html)/g, '$1')
+    .replace(/(?:\b[a-z]:|\\|file:\/)[\\/][^"'\n]*/gi, '…')
+    .slice(0, MAXIMO)
+}
+
+/** O que dizer a quem cuida do painel sobre um erro que a tela não sabe explicar. */
+export function motivoTecnico(e: unknown, etapa: string, arquivo?: string): string | undefined {
+  if (e instanceof ErroDoPainel) return undefined
+  const erro =
+    e instanceof Error ? `${e}\n${e.stack?.replace(String(e), '').trim() ?? ''}` : String(e)
+  const navegador = /Chrome\/[\d.]+/.exec(navigator.userAgent)?.[0]
+  const cabeca = `Painel do Qualé ${import.meta.env.VITE_VERSAO}, ${navegador}\nEtapa: ${etapa}`
+  return semCaminhos(`${cabeca}\n${erro}`, arquivo)
+}

@@ -7,11 +7,13 @@ import { type Clipe, umClipe } from '../clipe.ts'
 import { foraDoLugar, novosMarcadores, type SomNaLinha, soOsNossos } from '../marcadores.ts'
 import { type Andamento, criarProcura } from '../procura.ts'
 import { naLinhaDoTempo } from '../tempo.ts'
-import { explicar } from './frases.ts'
+import { explicar, motivoTecnico } from './frases.ts'
 
 export interface Recado {
   texto: string
   erro: boolean
+  /** Para copiar e mandar a quem cuida do painel. */
+  motivo?: string
 }
 interface Achados {
   clipe: Clipe
@@ -30,6 +32,8 @@ function sonsDoClipe({ clipe, sons }: Achados): SomNaLinha[] {
     .toSorted((a, b) => a.segundo - b.segundo)
 }
 
+export const FASES = { lendo: 'Lendo o som do clipe', comparando: 'Comparando com o catálogo' }
+
 const marcadores = (n: number) => plural(n, 'marcador', 'marcadores')
 
 export function usePainel(adobe: Adobe, busca: Busca) {
@@ -42,21 +46,27 @@ export function usePainel(adobe: Adobe, busca: Busca) {
   const procura = useRef<AbortController | null>(null)
   // O estado só muda na tela seguinte: dois cliques seguidos passariam os dois por ele.
   const trabalhando = useRef(false)
+  /** Onde se está, para o motivo de um erro inesperado. */
+  const etapa = useRef('')
+  const arquivo = useRef('')
   useEffect(() => () => procura.current?.abort(), [])
 
   const sons = useMemo(() => (achados ? sonsDoClipe(achados) : []), [achados])
   const dizer = (texto: string, erro = false) => setRecado({ texto, erro })
+  const dizerErro = (e: unknown, onde = etapa.current) =>
+    setRecado({ texto: explicar(e), erro: true, motivo: motivoTecnico(e, onde, arquivo.current) })
 
   /** Uma coisa por vez, dizendo qual: os botões esperam. O que falha vira um recado. */
   const fazer = async (qual: string, acao: () => Promise<void>) => {
     if (trabalhando.current) return
     trabalhando.current = true
     setOcupado(true)
+    etapa.current = qual
     dizer(qual)
     try {
       await acao()
     } catch (e) {
-      dizer(explicar(e), true)
+      dizerErro(e)
     } finally {
       trabalhando.current = false
       setOcupado(false)
@@ -70,15 +80,19 @@ export function usePainel(adobe: Adobe, busca: Busca) {
       const { signal } = controle
       try {
         const clipe = umClipe(await adobe.selecionados())
+        arquivo.current = clipe.caminho
         // Antes da espera: um clipe que não dá para marcar é recusado na hora.
         naLinhaDoTempo(clipe.corte)
         signal.throwIfAborted()
         setRecado(null)
+        etapa.current = 'Abrindo o arquivo'
         setAndamento({ fase: 'lendo', parte: 0 })
         const sons = await procurarNoArquivo(clipe.caminho, signal, (a) => {
+          etapa.current = `${FASES[a.fase]}, ${Math.round(a.parte * 100)}%`
           if (!signal.aborted) setAndamento(a)
         })
         signal.throwIfAborted()
+        etapa.current = 'Montando a lista'
         const novos = { clipe, sons }
         setAchados(novos)
         const certos = sonsDoClipe(novos).filter((s) => s.certeza === 'certo')
@@ -141,7 +155,7 @@ export function usePainel(adobe: Adobe, busca: Busca) {
     try {
       if (achados) await adobe.irPara(achados.clipe.sequencia, som.segundo)
     } catch (e) {
-      dizer(explicar(e), true)
+      dizerErro(e, 'Levando a agulha')
     }
   }
 

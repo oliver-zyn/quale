@@ -105,7 +105,9 @@ export class PremiereFalso {
   rodar(script: string): string {
     if (this.falhas-- > 0) return 'EvalScript error.'
     try {
-      return String(runInContext(script, this.#contexto))
+      const valor: unknown = runInContext(script, this.#contexto)
+      // O que o de verdade responde a um programa inteiro não está escrito: ninguém pode contar com isso.
+      return script.includes('\n') ? '' : String(valor)
     } catch {
       return 'EvalScript error.'
     }

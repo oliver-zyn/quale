@@ -7,6 +7,8 @@ import { fazerZip } from './zip.ts'
 
 const AQUI = import.meta.dirname
 const SAIDA = join(AQUI, '..', 'dist-premiere')
+/** Mude a cada zip entregue: ela aparece no motivo de um erro. */
+const VERSAO = '0.1.1'
 /** O navegador do CEP 12. */
 const ALVO = 'chrome99'
 const ler = (...caminho: string[]) => readFileSync(join(AQUI, ...caminho), 'utf8')
@@ -53,7 +55,10 @@ async function juntar(entrada: string) {
     publicDir: false,
     plugins: [react(), tudoDentro()],
     // Sem isto, o React viria na versão de desenvolvimento: o painel tem o `process` do Node.
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env.VITE_VERSAO': JSON.stringify(VERSAO),
+    },
     worker: { format: 'iife', plugins: () => [comRemendos()] },
     build: {
       write: false,
@@ -83,7 +88,6 @@ const POLITICA = [
   "form-action 'none'",
 ].join('; ')
 
-const { version: VERSAO } = JSON.parse(ler('..', 'package.json')) as { version: string }
 const DADOS = { ID: 'com.oliverzyn.quale', NOME: 'Qualé', VERSAO }
 const preencher = (modelo: string) =>
   Object.entries(DADOS).reduce((s, [nome, valor]) => s.replaceAll(`%${nome}%`, valor), modelo)

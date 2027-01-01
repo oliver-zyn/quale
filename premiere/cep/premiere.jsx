@@ -1,6 +1,8 @@
 // Roda dentro do Premiere, em ExtendScript: JavaScript de 1999, sem JSON, sem let nem const e sem as
 // funcoes novas de lista. Este arquivo fica so com ASCII; os acentos chegam nos pedidos, escapados.
-$.global.quale = (function () {
+// A versao vem de `cep.ts`, que confere assim se as funcoes que respondem sao mesmo estas.
+$.global.comOliverzynQuale = (function () {
+  var VERSAO = 'VERSAO_DAQUI'
   /** Segundos. */
   var MESMO_INSTANTE = 0.001
   /** Mais itens do que isto nunca sao um clipe so. */
@@ -50,10 +52,14 @@ $.global.quale = (function () {
     if (p.isMulticamClip() || p.isMergedClip()) return 'composto'
     return p.isOffline() || !p.getMediaPath() ? 'sem-arquivo' : 'arquivo'
   }
+  /** Sem `nodeId`, o lugar: o clipe so nao e achado de novo se andar. */
+  function idDe(item) {
+    return item.nodeId ? String(item.nodeId) : item.mediaType + '-' + item.start.ticks
+  }
   function descrever(item) {
     var de = origem(item.projectItem)
     return {
-      id: item.nodeId,
+      id: idDe(item),
       som: item.mediaType === 'Audio',
       origem: de,
       caminho: de === 'arquivo' ? item.projectItem.getMediaPath() : '',
@@ -97,7 +103,7 @@ $.global.quale = (function () {
         for (i = 0; i < trilhas.numTracks; i++) {
           clipes = trilhas[i].clips
           for (j = 0; j < clipes.numItems; j++) {
-            if (procurados.indexOf(' ' + clipes[j].nodeId + ' ') >= 0) {
+            if (procurados.indexOf(' ' + idDe(clipes[j]) + ' ') >= 0) {
               itens.push(descrever(clipes[j]))
             }
           }
@@ -170,12 +176,16 @@ $.global.quale = (function () {
   }
 
   return {
-    /** Sempre devolve texto JSON: {"valor": ...} ou {"erro": "..."}. */
+    /** Sempre devolve texto JSON, com a versao e mais: {"valor": ...} ou {"erro": "..."}. */
     chamar: function (nome, dados) {
       try {
-        return paraJson({ valor: funcoes[nome](dados) })
+        return paraJson({ versao: VERSAO, valor: funcoes[nome](dados) })
       } catch (e) {
-        return paraJson({ erro: String(e && e.message ? e.message : e) })
+        return paraJson({
+          versao: VERSAO,
+          erro: String(e && e.message ? e.message : e),
+          linha: e && e.line ? e.line : null
+        })
       }
     }
   }

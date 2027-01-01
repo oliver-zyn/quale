@@ -1,12 +1,11 @@
+import { useRef, useState } from 'react'
 import type { Busca } from '../../src/busca/contrato.ts'
 import { Botao, BotaoIcone } from '../../src/pecas/Botoes.tsx'
 import { plural, tempo } from '../../src/util/texto.ts'
 import type { Adobe } from '../adobe.ts'
 import type { SomNaLinha } from '../marcadores.ts'
 import type { Andamento } from '../procura.ts'
-import { usePainel } from './usePainel.ts'
-
-const FASES = { lendo: 'Lendo o som do clipe', comparando: 'Comparando com o catálogo' }
+import { FASES, usePainel } from './usePainel.ts'
 
 const Procurando = ({ fase, parte }: Andamento) => (
   <div className="andamento">
@@ -14,6 +13,22 @@ const Procurando = ({ fase, parte }: Andamento) => (
     <progress id="parte" value={parte} max={1} />
   </div>
 )
+
+const Motivo = ({ texto }: { texto: string }) => {
+  const caixa = useRef<HTMLTextAreaElement>(null)
+  const [copiou, setCopiou] = useState(false)
+  // O painel abre do disco, onde o navegador não garante o `navigator.clipboard`.
+  const copiar = () => {
+    caixa.current!.select()
+    setCopiou(document.execCommand('copy'))
+  }
+  return (
+    <div className="motivo">
+      <textarea ref={caixa} readOnly rows={5} value={texto} aria-label="Motivo do erro" />
+      <Botao onClick={copiar}>{copiou ? 'Motivo copiado' : 'Copiar o motivo'}</Botao>
+    </div>
+  )
+}
 
 interface PropsDoSom {
   som: SomNaLinha
@@ -115,6 +130,7 @@ export function Painel({ adobe, busca }: { adobe: Adobe; busca: Busca }) {
         <p role="status" className={p.recado?.erro ? 'recado erro' : 'recado'}>
           {p.recado?.texto}
         </p>
+        {p.recado?.motivo && <Motivo key={p.recado.motivo} texto={p.recado.motivo} />}
         {!!p.sons?.length && !p.andamento && (
           <>
             <Botao className="cheio" disabled={p.ocupado || !p.quantos} onClick={p.criar}>
